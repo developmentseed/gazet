@@ -155,7 +155,7 @@ V3_NESTED_BUNDLES = [
     ["nairobi_places", "nairobi_roads"], ["cdmx_buildings"], ["lisbon_buildings"],
 ]
 # Hard questions on the existing training bundles (RL needs questions the model sometimes fails).
-V3_HARD_BUNDLES = BUNDLES + NEW_BUNDLES
+V3_HARD_BUNDLES = [b for b in BUNDLES + NEW_BUNDLES if "eu_nuts_regions" not in b]  # publishable only: EU NUTS is non-commercial
 assert not any(t in HELD_OUT for b in BUNDLES + NEW_BUNDLES + V3_COLS_BUNDLES + V3_PROJ_BUNDLES + V3_NESTED_BUNDLES for t in b), \
     "held-out table in a training bundle"
 
