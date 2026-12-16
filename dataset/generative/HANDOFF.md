@@ -86,6 +86,24 @@ Done (not yet run through generation):
 - `train_v3.sh BUDGET`: DeepSeek-V4.1-Flash only (keeps the data publishable; no GLM, whose Z.ai-served pairs had
   to be dropped), 7 chunks, 640 prompts (~3.8k raw pairs), generate -> collect -> validate -> MiniMax judge.
 
+Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, OpenRouter key in ~/.config/openrouter/key):
+- Overture 2026-11-18.0 index is on the Hub (`web-demo/overture-2026-11-18.0/`, 43,082 divisions, index 10.5 MB, 200 +
+  CORS checked). `chore/overture-2026-11-18` still unmerged.
+- `v3hard` had 4 bundles with `eu_nuts_regions` (BUNDLES + NEW_BUNDLES); dropped before generation.
+- `train_v3.sh 120` running (DeepSeek only). Per chunk ~$0.8-1.4; judge-correct cols0 465/477, proj0 434/471, nested0 649/680.
+- `augment.py` on v2_pub train (free): 6,158 renamed pairs (camel / PascalCase+camel / prefixed tables, other geometry
+  names), each verified by running original vs renamed SQL on renamed views (27 dropped: 21 mismatches, mostly LIMIT
+  ties; 6 binder errors); 7,209 distractor pairs (1-2 extra cards, half from the same city/country). No UPPER_SNAKE:
+  DuckDB folds unquoted identifiers, so it changes nothing. Length cap 3,000 tokens (Qwen3 tokenizer; `tokenizers<1`,
+  1.0 changed its API). Output in `runs/aug/v2_pub/`.
+- `repair.py`: 2,834 repair pairs from 3,000 v2_pub pairs (wrong column/table, PostGIS names, integer SRIDs, arrow
+  lambdas, missing ::GEOMETRY, double-quoted strings, GROUP BY item dropped), each with the real DuckDB error (first
+  line). One-turn format (`student.repair_prompt`: prompt + failed query + error -> fix), because
+  `train_on_responses_only` would otherwise train on the failed query. The demo's retry step should send the same text.
+- Dev v3: `dev_split.py pick3/write3`, 3 scenarios per bundle on the 12 new tables; solver MiniMax-M3 via
+  `GAZET_SOLVER` (GLM may be Z.ai-served, so not even as a filter). `export_v3.py` builds `chatml/v3_pub`.
+- Modal: no `~/.modal.toml` or `modal` CLI on the laptop; needs `modal token new` here or the cloud environment.
+
 Next, in order:
 1. `setsid nohup bash train_v3.sh 120 > runs/v3/train.log 2>&1 < /dev/null &` (needs the lake including the v3
    tables: the public lake is in `developmentseed/gazet-sql-data/lake/`, without eu_nuts_regions; then

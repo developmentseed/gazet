@@ -14,6 +14,12 @@ per new bundle, one judged file per generator so consistency.py picks a solver f
     python dev_split.py pick2     # -> dev/dev_new_scenarios.json, runs/dev/out_<generator>__devnew.judged.jsonl
     python consistency.py run runs/dev/out_<generator>__devnew.judged.jsonl   # for each generator
     python dev_split.py write2    # -> dev/dev_new_v1.jsonl
+
+Data v3 (tables of build_lake_v3.py, DeepSeek pairs in runs/v3/): 3 scenarios per v3 bundle, solver MiniMax-M3
+(not GLM: Z.ai-served output stays out of publishable data, also as a filter):
+    python dev_split.py pick3     # -> dev/dev_v3_scenarios.json, runs/dev/out_deepseek__deepseek-v4.1-flash__devv3.judged.jsonl
+    GAZET_SOLVER=minimax/minimax-m3 python consistency.py run runs/dev/out_deepseek__deepseek-v4.1-flash__devv3.judged.jsonl
+    python dev_split.py write3    # -> dev/dev_v3.jsonl
 """
 import json
 import random
@@ -30,6 +36,19 @@ JUDGED = HERE / "runs" / "dev" / "out_deepseek__deepseek-v4.1-flash__dev.judged.
 SCENARIOS = HERE / "dev" / "dev_scenarios.json"
 NEW_PER_BUNDLE = 3
 NEW_SCENARIOS = HERE / "dev" / "dev_new_scenarios.json"
+V3_SCENARIOS = HERE / "dev" / "dev_v3_scenarios.json"
+V3_JUDGED = HERE / "runs" / "dev" / "out_deepseek__deepseek-v4.1-flash__devv3.judged.jsonl"
+
+
+def v3_files():
+    """Judged v3 chunk files (DeepSeek only)."""
+    return sorted((HERE / "runs" / "v3").glob("out_deepseek__deepseek-v4.1-flash__v3_*.judged.jsonl"))
+
+
+def v3_tables():
+    """Tables new in v3 (in a v3 bundle, in no v1/v2 training bundle)."""
+    old = {t for b in harness.BUNDLES + harness.NEW_BUNDLES for t in b}
+    return {t for b in harness.V3_COLS_BUNDLES + harness.V3_PROJ_BUNDLES + harness.V3_NESTED_BUNDLES for t in b} - old
 
 
 def v2_files():
@@ -117,5 +136,42 @@ def write2():
     print(f"{len(dev)} of {len(rows)} judge-correct pairs kept -> {out}")
 
 
+def pick3():
+    """3 scenarios per bundle that reads a v3 table (v3hard bundles on older tables are left to training)."""
+    new = v3_tables()
+    by_bundle = defaultdict(lambda: defaultdict(list))
+    for f in v3_files():
+        for line in f.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                if set(r["tables"]) & new:
+                    by_bundle[tuple(r["tables"])][r["scenario"]].append(r)
+    rnd, chosen, rows = random.Random(SEED), [], []
+    for bundle in sorted(by_bundle):
+        scen = sorted(by_bundle[bundle])
+        if len(scen) < 6:  # keep most of a small bundle for training
+            continue
+        for s in rnd.sample(scen, NEW_PER_BUNDLE):
+            chosen.append(s)
+            rows += by_bundle[bundle][s]
+    V3_SCENARIOS.write_text(json.dumps(sorted(chosen), indent=0))
+    V3_JUDGED.parent.mkdir(parents=True, exist_ok=True)
+    V3_JUDGED.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    print(f"{len(chosen)} scenarios from {len(by_bundle)} bundles, {len(rows)} executed pairs, "
+          f"{sum(r['judge'] == 'correct' for r in rows)} judge-correct -> {V3_JUDGED}")
+
+
+def write3():
+    rows = [json.loads(line) for line in V3_JUDGED.with_suffix(".consistency.jsonl").read_text().splitlines() if line.strip()]
+    kept = [r for r in rows if r["lenient"] and r.get("tie") is not True]
+    dev = [dict(id=f"v{i:03d}", question=r["question"], tables=r["tables"], sql=r["sql"].strip().rstrip(";"),
+                difficulty=r["difficulty"], skill=r["target_skill"], n_rows=r["n_rows"], cols=r["cols"],
+                source=f"deepseek:{r['scenario']}.{r['idx']}")
+           for i, r in enumerate(kept)]
+    out = HERE / "dev" / "dev_v3.jsonl"
+    out.write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in dev))
+    print(f"{len(dev)} of {len(rows)} judge-correct pairs kept -> {out}")
+
+
 if __name__ == "__main__":
-    {"pick": pick, "write": write, "pick2": pick2, "write2": write2}[sys.argv[1]]()
+    {"pick": pick, "write": write, "pick2": pick2, "write2": write2, "pick3": pick3, "write3": write3}[sys.argv[1]]()
