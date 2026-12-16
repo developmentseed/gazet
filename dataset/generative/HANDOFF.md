@@ -58,6 +58,54 @@ PR #17 was squash-merged into `main` on 2026-11-21 (`0f959c3`). Research snapsho
 **Spend:** $57.83 of the $90 OpenRouter key (gold set $1.92, training set v1 ~$52).
 **Cost estimate:** ~$3 per 1k accepted training pairs (generation + judge), so ~$60 for 20k pairs.
 
+## Data v3 (started 2026-12-16, branch `feat/data-v3`)
+
+Plan (decided with Daniel): Overture index update first (branch `chore/overture-2026-11-18`, upload pending), then
+training data v3, then training on Modal. Budget for v3 generation: **$15** of the shared OpenRouter key, which had
+$25.01 left ($104.99 of $130 used): `train_v3.sh 120` stops once key usage passes $120.
+
+Targets come from the gold breakdown of `rl2-q3-06b-pub-lr1e5` (`evaluate.py report --detail`): nested Overture
+fields 30% (gold v1), distance 18% and measurement 33% on projected-CRS tables (gold v2), window functions 21%
+(gold v2). Plus a bug in the demo model (details on branch `docs/handoff-after-merge`): on tables with projected
+x/y number columns beside a lon/lat geometry (`sg_parks`, `uk_naptan_stops`) it returns X/Y when asked for lon/lat,
+and compares a point given as easting/northing with the lon/lat geometry (0 rows, no error). Prompt notes did not
+fix it; training data on that layout should. Training has ~80 easting/northing pairs, all on `uk_naptan_stops`.
+
+Done (not yet run through generation):
+- `build_lake_v3.py`: 12 training tables (built locally in 20 s; Overture from 2026-11-18.0).
+  Projected x/y number columns beside a lon/lat geometry: `lisbon_pois_pt` (EPSG:3763 x_pt/y_pt), `paris_velib_l93`
+  (2154), `us_airports_albers` (5070 easting_m/northing_m), `de_cities_utm` (25832 rechtswert/hochwert, German
+  names), `ch_cities_lv95` (2056 E/N). Geometry stored in a projected CRS: `uk_districts_bng` (27700, geom_bng),
+  `in_districts_utm` (32643, shape), `nairobi_roads_utm` (32737, the_geom), `jp_prefectures_jgd` (6677).
+  Nested Overture: `berlin_places`, `lagos_places`, `lagos_land_use`. Derived tables come from lake tables and keep
+  their licences (`LICENSES` in the builder).
+- `harness.py`: docs for the new tables; `_projected()` replaces the hard-coded EPSG:5070/2154 check in `con()`;
+  prompt splits `v3cols`, `v3proj`, `v3nested`, `v3hard` with their own bundles and focus skills (`COLS_SKILLS`,
+  `PROJ_SKILLS`, `NESTED_SKILLS`, `HARD_SKILLS`; `v3hard` is hard-only on all training bundles). Dry run checked:
+  every prompt gets a skill that fits its tables.
+- `train_v3.sh BUDGET`: DeepSeek-V4.1-Flash only (keeps the data publishable; no GLM, whose Z.ai-served pairs had
+  to be dropped), 7 chunks, 640 prompts (~3.8k raw pairs), generate -> collect -> validate -> MiniMax judge.
+
+Next, in order:
+1. `setsid nohup bash train_v3.sh 120 > runs/v3/train.log 2>&1 < /dev/null &` (needs the lake including the v3
+   tables: the public lake is in `developmentseed/gazet-sql-data/lake/`, without eu_nuts_regions; then
+   `build_lake_v3.py`).
+2. Free augmentation of `chatml/v2_pub` (on the Hub, 28,730 pairs): renamed tables and columns in other naming
+   styles, and 1-2 distractor tables in the prompt (schema selection), each checked by running the renamed SQL
+   against renamed views and comparing results with the original. Keep prompts under the 3,072-token training
+   length (v2_pub max is ~6.6k characters).
+3. Repair pairs (failed SQL + DuckDB error -> correct SQL): from sampled model failures on training questions, plus
+   mechanical corruptions of correct SQL (wrong column, PostGIS-isms, arrow lambdas, missing ::GEOMETRY casts)
+   with the real error message. Needs a repair prompt format in `student.py` (and the demo's retry step). The RL
+   prefilter file on the Hub holds question IDs only, not the sampled answers.
+4. Export `chatml/v3_pub` = v2_pub + v3 pairs + augmentation + repairs; fresh dev pairs on the v3 tables.
+5. Train on Modal (port `finetune/train_hf_jobs_qwen35.py` / `train_grpo_hf_jobs.py`; sample with vLLM).
+
+Environment notes (2026-12-16): the laptop has no valid HF token (expired OAuth) and no Modal credentials. The cloud
+environment `credentials-enabled` has both and reaches HF and Overture S3, but blocked `extensions.duckdb.org`, so
+DuckDB cannot load `spatial` / `httpfs` there until that host is allowed. `web/public/models/*.gguf` are dangling
+symlinks on the laptop; run the web e2e tests with `VITE_MODEL_URL` pointing at the Hub.
+
 ## Gold set: how it was built (done 2026-10-29)
 
 `harness.py prompts` (eval split) -> `or_generate.py` -> `collect.py` -> `harness.py validate` ->
