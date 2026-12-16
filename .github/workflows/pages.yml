@@ -21,7 +21,7 @@ concurrency:
 env:
   VITE_MODEL_URL: https://huggingface.co/developmentseed/gazet-models/resolve/main/plan-v5-smol135/gguf/gazet-plan-v5-smol135-q8_0.gguf
   # Index for one Overture release; rebuild it (web/scripts/build_data.py) before that release leaves S3.
-  VITE_DATA_URL: https://huggingface.co/datasets/developmentseed/gazet-sql-data/resolve/main/web-demo/overture-2026-10-21.0/
+  VITE_DATA_URL: https://huggingface.co/datasets/developmentseed/gazet-sql-data/resolve/main/web-demo/overture-2026-11-18.0/
 
 jobs:
   build:
