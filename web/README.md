@@ -40,7 +40,7 @@ curl -L -o public/models/gazet-plan-v5-smol135-q8_0.gguf \
 # Data: index and Natural Earth file for an Overture release still on S3 (they keep the latest few).
 # --local reads a downloaded copy of the release's division_area/ and division/ files (5 GB), much faster
 # than reading S3 through DuckDB.
-cd .. && uv run python web/scripts/build_data.py --release 2026-10-21.0 [--local DIR] && cd web
+cd .. && uv run python web/scripts/build_data.py --release 2026-11-18.0 [--local DIR] && cd web
 
 npm run dev        # http://localhost:5173
 ```
@@ -101,8 +101,10 @@ evaluation prompts, from `gazet.lm` and `dataset/generative/runs/gazet_compat/pr
   download hundreds of MB.
 - Some operations on full-resolution geometry run out of memory, such as a 50 km buffer around the Loja-Piura border
   (it also ran out of memory natively on the test machine). The page reports it and restarts DuckDB.
-- The index pins one Overture release. S3 keeps releases for 60 days (2026-10-21.0 expires 2026-12-21), so the data
-  must be rebuilt for a newer release before then. IDs are stable: 99.9% of the 2026-02-18 IDs gazet was trained with are in 2026-10-21.
+- The index pins one Overture release. S3 keeps releases for about 60 days (2026-11-18.0, the current one, leaves around 2027-01-17), so the
+  data must be rebuilt for a newer release before then (`build_data.py`, then upload and `VITE_DATA_URL`; no
+  retraining). IDs are stable: 99.9% of the 2026-02-18 IDs gazet was trained with are in 2026-10-21, and from
+  2026-10-21 to 2026-11-18 only 8 index IDs were added and 11 removed (325k unchanged).
 - Same scope as gazet's natural-language mode: countries, regions and counties (no cities), plus Natural Earth.
 
 ## Not done yet

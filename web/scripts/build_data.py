@@ -14,7 +14,7 @@ Division geometry is not copied: the browser reads it from Overture's public S3 
 the rows it needs.
 The index must come from the same release as those files, so this script reads the release straight from S3.
 
-    uv run python web/scripts/build_data.py --release 2026-10-21.0 [--local DIR]
+    uv run python web/scripts/build_data.py --release 2026-11-18.0 [--local DIR]
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def list_files(release: str, type_: str) -> list[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--release", required=True, help="Overture release, e.g. 2026-10-21.0")
+    ap.add_argument("--release", required=True, help="Overture release, e.g. 2026-11-18.0")
     ap.add_argument("--natural-earth", default=str(REPO / "data/natural_earth_normalized/ne_geography.parquet"))
     ap.add_argument("--out", default=str(REPO / "web/public/data"))
     ap.add_argument("--memory-limit", default="3GB")
