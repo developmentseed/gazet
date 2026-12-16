@@ -104,7 +104,7 @@ evaluation prompts, from `gazet.lm` and `dataset/generative/runs/gazet_compat/pr
 - The index pins one Overture release. S3 keeps releases for about 60 days (2026-11-18.0, the current one, leaves around 2027-01-17), so the
   data must be rebuilt for a newer release before then (`build_data.py`, then upload and `VITE_DATA_URL`; no
   retraining). IDs are stable: 99.9% of the 2026-02-18 IDs gazet was trained with are in 2026-10-21, and from
-  2026-10-21 to 2026-11-18 only 8 index IDs were added and 11 removed (325k unchanged).
+  2026-10-21 to 2026-11-18 only 8 index IDs were added and 11 removed (72,886 of about 72.9k unchanged).
 - Same scope as gazet's natural-language mode: countries, regions and counties (no cities), plus Natural Earth.
 
 ## Not done yet
