@@ -70,6 +70,19 @@ TABLE_DOCS = {
     "volcano_eruptions": "NOAA significant volcanic eruptions. No geometry: latitude/longitude columns in degrees; vei is the volcanic explosivity index; camelCase column names.",
     "ghcn_stations": "NOAA GHCN-Daily weather stations. No geometry: latitude/longitude columns in degrees; country_code is the FIPS 10-4 code (not ISO), state is set for US and Canadian stations.",
     "fr_departements": "French departements (IGN/INSEE). Geometry column geom is in EPSG:2154 (Lambert-93, metres), not lon/lat; code is the departement number.",
+    # Third expansion (build_lake_v3.py): projected coordinates as number columns or as the geometry's CRS, nested Overture.
+    "lisbon_pois_pt": "Points of interest in Lisbon (from Overture). geometry is lon/lat; x_pt/y_pt are PT-TM06/ETRS89 metres (EPSG:3763).",
+    "paris_velib_l93": "Velib' bike-share stations in Paris. geometry is lon/lat; x_l93/y_l93 are Lambert-93 metres (EPSG:2154).",
+    "us_airports_albers": "Airports in the contiguous US (OurAirports). geometry is lon/lat; easting_m/northing_m are CONUS Albers metres (EPSG:5070).",
+    "de_cities_utm": "German cities with population > 15000 (GeoNames), German column names. geometry is lon/lat; rechtswert/hochwert are ETRS89 / UTM zone 32N metres (EPSG:25832).",
+    "ch_cities_lv95": "Swiss cities with population > 15000 (GeoNames). geometry is lon/lat; E/N are Swiss LV95 metres (EPSG:2056).",
+    "uk_districts_bng": "UK local authority districts, 2023 (ONS). Geometry column geom_bng is in British National Grid (EPSG:27700, metres), not lon/lat.",
+    "in_districts_utm": "Districts of India between 72 and 78 degrees east (Census 2011). Geometry column shape is in WGS 84 / UTM zone 43N (EPSG:32643, metres), not lon/lat.",
+    "nairobi_roads_utm": "Road segments in central Nairobi (from Overture). Geometry column the_geom is in WGS 84 / UTM zone 37S (EPSG:32737, metres), not lon/lat.",
+    "jp_prefectures_jgd": "The seven Kanto prefectures of Japan. Geometry column geom is in JGD2011 / Japan Plane Rectangular CS IX (EPSG:6677, metres), not lon/lat.",
+    "berlin_places": "Overture Maps places (POIs, points) in central Berlin. EPSG:4326.",
+    "lagos_places": "Overture Maps places (POIs, points) in central Lagos. EPSG:4326.",
+    "lagos_land_use": "Overture Maps land use polygons in central Lagos; subtype and class describe the use. EPSG:4326.",
 }
 
 # Never used for training data: reserved for the held-out gold eval set (new schemas, regions and publishers).
@@ -124,7 +137,27 @@ NEW_BUNDLES = [
     ["tsunami_events"], ["tsunami_events", "countries"], ["tsunami_events", "usgs_earthquakes"],
     ["volcano_eruptions"], ["volcano_eruptions", "populated_places"], ["volcano_eruptions", "tsunami_events"],
 ]
-assert not any(t in HELD_OUT for b in BUNDLES + NEW_BUNDLES for t in b), "held-out table in a training bundle"
+# Third expansion (training set v3), by focus. CRS: projected coordinates beside or as the geometry; nested: Overture.
+V3_COLS_BUNDLES = [  # projected x/y number columns beside a lon/lat geometry
+    ["lisbon_pois_pt"], ["lisbon_pois_pt", "lisbon_roads"], ["paris_velib_l93"], ["paris_velib_l93", "paris_trees"],
+    ["us_airports_albers"], ["us_airports_albers", "usgs_earthquakes"], ["de_cities_utm"], ["de_cities_utm", "airports"],
+    ["ch_cities_lv95"], ["ch_cities_lv95", "countries"], ["uk_naptan_stops"], ["uk_naptan_stops", "uk_local_authorities"],
+]
+V3_PROJ_BUNDLES = [  # geometry stored in a projected CRS, alone and joined to lon/lat or other projected tables
+    ["uk_districts_bng"], ["uk_districts_bng", "geonames_cities"], ["uk_districts_bng", "uk_naptan_stops"],
+    ["in_districts_utm"], ["in_districts_utm", "ourairports"], ["nairobi_roads_utm"], ["nairobi_roads_utm", "nairobi_places"],
+    ["jp_prefectures_jgd"], ["jp_prefectures_jgd", "usgs_earthquakes"], ["us_counties", "us_airports_albers"],
+    ["us_counties"], ["us_counties", "usgs_earthquakes"],
+]
+V3_NESTED_BUNDLES = [
+    ["berlin_places"], ["berlin_places", "geonames_cities"], ["lagos_places"], ["lagos_land_use"],
+    ["lagos_places", "lagos_land_use"], ["lisbon_places"], ["nairobi_places"], ["lisbon_places", "lisbon_roads"],
+    ["nairobi_places", "nairobi_roads"], ["cdmx_buildings"], ["lisbon_buildings"],
+]
+# Hard questions on the existing training bundles (RL needs questions the model sometimes fails).
+V3_HARD_BUNDLES = BUNDLES + NEW_BUNDLES
+assert not any(t in HELD_OUT for b in BUNDLES + NEW_BUNDLES + V3_COLS_BUNDLES + V3_PROJ_BUNDLES + V3_NESTED_BUNDLES for t in b), \
+    "held-out table in a training bundle"
 
 SKILLS = [
     "spatial predicates (ST_Intersects / ST_Within / ST_Contains / ST_Touches) for filtering",
@@ -138,6 +171,19 @@ SKILLS = [
     "bounding-box and envelope filtering (ST_MakeEnvelope, bbox comparisons, ST_Extent)",
     "output shaping: ST_AsGeoJSON, ST_AsText, ST_X/ST_Y, ROUND, string formatting of results",
 ]
+# v3 focus skills for the projected-coordinate bundles: the failure modes seen in the demo model and on gold v2.
+COLS_SKILLS = [
+    "output lon/lat of rows from the lon/lat geometry (ST_X/ST_Y) on a table that also has projected x/y number columns; the projected columns are not longitude/latitude",
+    "a point or box given in the projected CRS (easting/northing metres): filter or measure distances with the projected number columns, or ST_Transform that point to EPSG:4326 before comparing it with the lon/lat geometry",
+    "output projected coordinates (metres) of rows, or convert a lon/lat point the user gives into the projected CRS",
+]
+PROJ_SKILLS = [
+    "distance and nearest-neighbour queries on a geometry stored in a projected CRS (metres): ST_Distance / ST_DWithin directly, transforming any lon/lat input point into that CRS first",
+    "area and length on a geometry stored in a projected CRS (metres): ST_Area / ST_Length directly, converting to km2 or km",
+    "joins between a projected-CRS table and a lon/lat table: ST_Transform one side so both are in the same CRS before any spatial predicate",
+]
+NESTED_SKILLS = [s for s in SKILLS if s.startswith(("nested", "window", "analytical"))]
+HARD_SKILLS = [s for s in SKILLS if s.startswith(("window", "analytical", "distance", "geometry construction", "nested", "measurement"))]
 DIFFICULTIES = ["easy", "medium", "hard"]
 STYLES = [
     "terse keyword-style requests a GIS analyst types into a search box",
@@ -150,6 +196,15 @@ STYLES = [
 ]
 
 
+LONLAT_CRS = ("EPSG:4326", "OGC:CRS84", "EPSG:4979")
+
+
+def _projected(geometry_type):
+    """True for a GEOMETRY('<crs>') type whose CRS is not a lon/lat one (us_counties, fr_departements, *_bng, *_utm)."""
+    m = re.search(r"GEOMETRY\('([^']+)'\)", geometry_type)
+    return bool(m) and m.group(1) not in LONLAT_CRS
+
+
 def con():
     c = duckdb.connect()
     c.execute("LOAD spatial")
@@ -159,7 +214,7 @@ def con():
             # Sources label lon/lat as EPSG:4326, OGC:CRS84 or EPSG:4979; DuckDB 2.0 refuses to join across labels.
             # Projected columns (us_counties, fr_departements) keep their CRS.
             lonlat = [n for n, t, *_ in c.execute(f"DESCRIBE SELECT * FROM '{p}'").fetchall()
-                      if t.startswith("GEOMETRY") and not any(crs in t for crs in ("EPSG:5070", "EPSG:2154"))]
+                      if t.startswith("GEOMETRY") and not _projected(t)]
             star = "* REPLACE (" + ", ".join(f'"{n}"::GEOMETRY::GEOMETRY(\'EPSG:4326\') AS "{n}"' for n in lonlat) + ")" if lonlat else "*"
             c.execute(f"CREATE VIEW {p.stem} AS SELECT {star} FROM '{p}'")
     return c
@@ -289,12 +344,15 @@ def make_prompts(n, seed, out_dir="prompts", split="train"):
     out = HERE / out_dir
     out.mkdir(exist_ok=True)
     # Stratified: cycle skills/difficulties, walk a shuffled bundle list so coverage is even.
-    bundles = {"eval": EVAL_BUNDLES, "evalnew": EVAL_NEW_BUNDLES, "new": NEW_BUNDLES}.get(split, BUNDLES)[:]
+    bundles = {"eval": EVAL_BUNDLES, "evalnew": EVAL_NEW_BUNDLES, "new": NEW_BUNDLES, "v3cols": V3_COLS_BUNDLES, "v3proj": V3_PROJ_BUNDLES,
+               "v3nested": V3_NESTED_BUNDLES, "v3hard": V3_HARD_BUNDLES}.get(split, BUNDLES)[:]
+    skills = {"v3cols": COLS_SKILLS, "v3proj": PROJ_SKILLS, "v3nested": NESTED_SKILLS, "v3hard": HARD_SKILLS}.get(split, SKILLS)
+    difficulties = ["hard"] if split == "v3hard" else DIFFICULTIES
     rnd.shuffle(bundles)
     for i in range(n):
         bundle = bundles[i % len(bundles)]
-        meta = dict(id=f"s{seed}_{i:03d}", tables=bundle, skill=SKILLS[i % len(SKILLS)],
-                    difficulty=DIFFICULTIES[i % len(DIFFICULTIES)], style=rnd.choice(STYLES), k=6)
+        meta = dict(id=f"s{seed}_{i:03d}", tables=bundle, skill=skills[(i + i // len(bundles)) % len(skills)],
+                    difficulty=difficulties[i % len(difficulties)], style=rnd.choice(STYLES), k=6)
         prompt = GEN_PROMPT.format(
             cards="\n\n".join(cards[t] for t in bundle),
             grounding="\n\n".join(grounding(c, t, seed * 1000 + i) for t in bundle),
