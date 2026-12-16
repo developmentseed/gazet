@@ -90,7 +90,18 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
 - Overture 2026-11-18.0 index is on the Hub (`web-demo/overture-2026-11-18.0/`, 43,082 divisions, index 10.5 MB, 200 +
   CORS checked). `chore/overture-2026-11-18` still unmerged.
 - `v3hard` had 4 bundles with `eu_nuts_regions` (BUNDLES + NEW_BUNDLES); dropped before generation.
-- `train_v3.sh 120` running (DeepSeek only). Per chunk ~$0.8-1.4; judge-correct cols0 465/477, proj0 434/471, nested0 649/680.
+- `train_v3.sh 120` done (DeepSeek only): key usage $104.99 -> $115.44 ($10.45 incl. the dev v3 solver, $0.44).
+  Judge-correct per chunk: cols0 465/477, proj0 434/471, nested0 649/680, hard0 649/703, cols1 351/359,
+  proj1 313/353, hard1 620/675 (3,481 total). Projected-CRS chunks have the most `wrong` (proj1 26/353).
+- Dev v3 (`dev/dev_v3.jsonl`, 246 pairs): 75 scenarios from 25 bundles on the 12 new tables, 409 judge-correct, 246
+  where MiniMax-M3 agrees (60%; GLM agreed more often on v2, MiniMax is the weaker solver). Scenarios in
+  `dev/dev_v3_scenarios.json` are left out of training.
+- `chatml/v3_pub` exported locally to `runs/export/v3_pub/` (`export_v3.py`, `stats.json`), **not uploaded yet**:
+  51,747 train = v2_pub 28,730 + v3 2,986 + rename 6,158 + distract 7,209 + repair 2,834 + v3 rename 1,171 + v3
+  distract 1,208 + v3 repair 1,451; val 1,245 (v2_pub val + dev v3 246); eval prompts of v2_pub + `devv3_{plain,hints}`.
+  All under 3,000 tokens; no eu_nuts; no dev v3 question in train (3 short dev v1 / gold v1 questions already
+  overlapped in v2_pub, on other tables or bundles). Augmentation is 37% of train and the new v3 pairs only 6%:
+  consider upsampling v3 or capping rename/distract when training.
 - `augment.py` on v2_pub train (free): 6,158 renamed pairs (camel / PascalCase+camel / prefixed tables, other geometry
   names), each verified by running original vs renamed SQL on renamed views (27 dropped: 21 mismatches, mostly LIMIT
   ties; 6 binder errors); 7,209 distractor pairs (1-2 extra cards, half from the same city/country). No UPPER_SNAKE:
@@ -102,6 +113,7 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   `train_on_responses_only` would otherwise train on the failed query. The demo's retry step should send the same text.
 - Dev v3: `dev_split.py pick3/write3`, 3 scenarios per bundle on the 12 new tables; solver MiniMax-M3 via
   `GAZET_SOLVER` (GLM may be Z.ai-served, so not even as a filter). `export_v3.py` builds `chatml/v3_pub`.
+- v3 pairs augmented the same way (`runs/aug/v2_pub/v3/`, rename share 0.5, distract 0.4, repairs from 1,500).
 - Modal: no `~/.modal.toml` or `modal` CLI on the laptop; needs `modal token new` here or the cloud environment.
 
 Next, in order:
