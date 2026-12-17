@@ -107,7 +107,7 @@ def generate(model, tokenizer, rows, batch_size, max_new_tokens):
     return out
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-name", required=True)
     ap.add_argument("--data", default="chatml/v1")
@@ -121,7 +121,8 @@ def main():
     ap.add_argument("--max-eval-prompts", type=int)
     ap.add_argument("--seed", type=int, default=108)
     ap.add_argument("--full", action="store_true", help="full fine-tuning instead of LoRA (for sub-1B models)")
-    a = ap.parse_args()
+    ap.add_argument("--no-upload", action="store_true", help="keep the run in the output folder only (e.g. a Modal volume)")
+    a = ap.parse_args(argv)
 
     from huggingface_hub import HfApi, snapshot_download
     from unsloth import FastLanguageModel  # before transformers/trl, so Unsloth can patch them
@@ -131,8 +132,11 @@ def main():
     from trl import SFTConfig, SFTTrainer
 
     set_seed(a.seed)
-    data = pathlib.Path(snapshot_download(DATASET, repo_type="dataset", allow_patterns=[f"{a.data}/*", f"{a.data}/**/*"])) / a.data
-    out = pathlib.Path("/tmp/run") / a.run_name
+    local = pathlib.Path(os.environ.get("GAZET_DATA_ROOT", "/nonexistent")) / a.data  # Modal: data on the volume
+    data = local if (local / "sql" / "train.jsonl").exists() else \
+        pathlib.Path(snapshot_download(DATASET, repo_type="dataset", allow_patterns=[f"{a.data}/*", f"{a.data}/**/*"])) / a.data
+    print(f"data from {data}")
+    out = pathlib.Path(os.environ.get("GAZET_RUN_ROOT", "/tmp/run")) / a.run_name  # Modal: a volume
     out.mkdir(parents=True, exist_ok=True)
 
     model, processor = FastLanguageModel.from_pretrained(
@@ -212,6 +216,9 @@ def main():
         model.save_pretrained_merged(str(out / "merged"), tokenizer, save_method="merged_16bit")
     (out / "config.json").write_text(json.dumps(dict(vars(a), train_rows=len(train), train_minutes=round(train_minutes, 1)), indent=1))
 
+    if a.no_upload:
+        print(f"not uploaded; run folder {out}")
+        return
     api = HfApi()
     api.create_repo(MODEL_REPO, private=True, exist_ok=True)
     api.upload_folder(repo_id=MODEL_REPO, folder_path=str(out), path_in_repo=a.run_name,

@@ -114,7 +114,14 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
 - Dev v3: `dev_split.py pick3/write3`, 3 scenarios per bundle on the 12 new tables; solver MiniMax-M3 via
   `GAZET_SOLVER` (GLM may be Z.ai-served, so not even as a filter). `export_v3.py` builds `chatml/v3_pub`.
 - v3 pairs augmented the same way (`runs/aug/v2_pub/v3/`, rename share 0.5, distract 0.4, repairs from 1,500).
-- Modal: no `~/.modal.toml` or `modal` CLI on the laptop; needs `modal token new` here or the cloud environment.
+- Modal (2026-12-17): tokens in the repo's `.env` (gitignored; `set -a; . ./.env; set +a`), Modal secret `huggingface`
+  (HF_TOKEN), volume `gazet-runs` (runs, HF cache, unpublished data under `data/`). `finetune/modal_sft.py` runs
+  `train_hf_jobs_qwen35.main()` unchanged on an A100-80GB (new flags: `--no-upload`; env `GAZET_RUN_ROOT`,
+  `GAZET_DATA_ROOT`). Score locally with `PRED_ROOT=runs/modal ./score_run.sh RUN` after
+  `modal volume get gazet-runs RUN/predictions runs/modal/RUN/`. Reproduction of `sql-v2-q3-06b-pub`
+  (`modal-repro-sql-v2-q3-06b-pub`, same settings): eval loss within 0.001 of the original at every step, 19.9 min
+  training (HF Jobs 18.5); plain lenient gold v1 45.4 (orig 44.7), gold v2 46.0 (43.1), dev v1 74.9 (74.2),
+  dev new 66.8 (68.7): within noise. ~$2 incl. image build and predictions.
 
 Next, in order:
 1. `setsid nohup bash train_v3.sh 120 > runs/v3/train.log 2>&1 < /dev/null &` (needs the lake including the v3
