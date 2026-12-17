@@ -122,6 +122,15 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   (`modal-repro-sql-v2-q3-06b-pub`, same settings): eval loss within 0.001 of the original at every step, 19.9 min
   training (HF Jobs 18.5); plain lenient gold v1 45.4 (orig 44.7), gold v2 46.0 (43.1), dev v1 74.9 (74.2),
   dev new 66.8 (68.7): within noise. ~$2 incl. image build and predictions.
+- `sql-v3-q3-06b` (SFT on v3_pub, same recipe; `eval/sql-v3-q3-06b/report.txt`, in gazet-models): plain lenient
+  gold v1 48.5 (+3.1 vs the repro), **gold v2 59.1 (+13.1)**, dev v1 78.1 (+3.2), dev new 68.7, dev v3 82.5 (+35.8).
+  Beats rl2-q3-06b-pub-lr1e5 on gold v2 (53.3) and dev v1 (77.7); below it on gold v1 (56.4). Next: GRPO from it.
+- GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
+  unsloth 2026.12.10 / vllm 0.33.0 / torch 2.14.0 / transformers 5.18.0 / trl 1.20.0). Probe 512 samples in 3 s;
+  smoke run 3 steps in 2.2 min. Start models, data and the lake can come from the volume (`/runs`, `/runs/data`).
+- Published 2026-12-17: `chatml/v3_pub`, 12 new lake tables, schema_cards.json and the card in gazet-sql-data;
+  `modal-repro-sql-v2-q3-06b-pub` and `sql-v3-q3-06b` in gazet-models. Daniel: always publish data and models and
+  push the branch (PRs and merges still need asking).
 
 Next, in order:
 1. `setsid nohup bash train_v3.sh 120 > runs/v3/train.log 2>&1 < /dev/null &` (needs the lake including the v3

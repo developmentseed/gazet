@@ -16,6 +16,7 @@ Usage (from the repo root):
         --epochs 2 --lr 2e-4 --batch-size 32 --lora-r 64 --max-seq-length 3072 --no-upload"
     modal volume get gazet-runs NAME/predictions dataset/generative/runs/modal/NAME/
     modal run finetune/modal_sft.py::upload --run-name NAME     # a run trained with --no-upload -> gazet-models
+    modal run finetune/modal_sft.py::answer --run-name NAME --only devv3   # answers to newer eval prompts
 """
 import os
 import shlex
@@ -61,3 +62,23 @@ def upload(run_name: str, repo: str = "developmentseed/gazet-models"):
     HfApi().upload_folder(repo_id=repo, folder_path=f"/runs/{run_name}", path_in_repo=run_name,
                           ignore_patterns=["checkpoints/*"], commit_message=f"Add run {run_name}")
     print(f"uploaded https://huggingface.co/{repo}/tree/main/{run_name}")
+
+
+@app.function(image=image, gpu=GPU, volumes={"/runs": runs}, secrets=[modal.Secret.from_name("huggingface")], timeout=3600)
+def answer(run_name: str, data: str = "chatml/v3_pub", only: str = ""):
+    """Greedy answers of a run's merged model to the eval prompts of `data` (only files starting with `only`),
+    written to /runs/<run>/predictions/ like a training run's own: e.g. a baseline on a newer dev set."""
+    import json
+    import pathlib
+    from unsloth import FastLanguageModel
+    from finetune import train_hf_jobs_qwen35 as t
+    model, tok = FastLanguageModel.from_pretrained(f"/runs/{run_name}/merged", max_seq_length=3072, load_in_4bit=False)
+    tok = getattr(tok, "tokenizer", tok)
+    FastLanguageModel.for_inference(model)
+    out = pathlib.Path(f"/runs/{run_name}/predictions")
+    out.mkdir(parents=True, exist_ok=True)
+    for f in sorted(pathlib.Path(f"/runs/data/{data}/eval").glob(f"{only}*.jsonl")):
+        preds = t.generate(model, tok, t.load_jsonl(f), batch_size=64, max_new_tokens=512)
+        (out / f.name).write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in preds))
+        print(f"{f.name}: {len(preds)} answers")
+    runs.commit()
