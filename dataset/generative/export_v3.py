@@ -10,6 +10,7 @@
 Only {"messages"} is written per row; OUT_DIR/stats.json counts the parts.
 
 Usage: python export_v3.py OUT_DIR [--v2-pub runs/aug/hub/chatml/v2_pub] [--aug runs/aug/v2_pub] [--v3-only OUT.jsonl]
+       [--v3-repeat N]   (chatml/v3_up3_pub: --v3-repeat 3)
   --v3-only writes just the v3 training pairs (ChatML) to OUT.jsonl, as input for augment.py / repair.py.
 """
 import argparse
@@ -66,6 +67,7 @@ def main():
     ap.add_argument("--aug", default=str(HERE / "runs" / "aug" / "v2_pub"))
     ap.add_argument("--hint-share", type=float, default=0.5)
     ap.add_argument("--v3-only")
+    ap.add_argument("--v3-repeat", type=int, default=1, help="repeat the v3 pairs N times in train (upsampling)")
     a = ap.parse_args()
     c = harness.con()
     cards = {t: harness.schema_card(c, t) for t in harness.TABLE_DOCS if t != "eu_nuts_regions"}
@@ -76,7 +78,7 @@ def main():
         print(f"{len(v3)} v3 training pairs -> {a.v3_only}; dropped {dict(drops)}")
         return
     v2p, aug = Path(a.v2_pub), Path(a.aug)
-    parts = {"v2_pub": read(v2p / "sql" / "train.jsonl"), "v3": v3}
+    parts = {"v2_pub": read(v2p / "sql" / "train.jsonl"), "v3": v3 * a.v3_repeat}
     for sub, tag in ((aug, ""), (aug / "v3", "v3_")):
         for kind in ("rename", "distract", "repair"):
             f = sub / f"{kind}.jsonl"
@@ -116,7 +118,7 @@ def main():
     for name, rows in (("train", train), ("val", val)):
         (out / "sql" / f"{name}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     chars = sorted(sum(len(m["content"]) for m in r["messages"]) for r in train)
-    stats = dict(train=len(train), parts={k: len(v) for k, v in parts.items()}, val=len(val), val_dev_v3=len(dev3),
+    stats = dict(train=len(train), v3_repeat=a.v3_repeat, parts={k: len(v) for k, v in parts.items()}, val=len(val), val_dev_v3=len(dev3),
                  dropped=dict(drops), chars_median=chars[len(chars) // 2], chars_max=chars[-1])
     (out / "stats.json").write_text(json.dumps(stats, indent=1))
     print(json.dumps(stats, indent=1))
