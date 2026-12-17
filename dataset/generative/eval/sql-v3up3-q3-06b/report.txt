@@ -1,0 +1,35 @@
+sql-v3up3-q3-06b: SFT on chatml/v3_up3_pub (v3_pub with the 2,986 v3 pairs x3; 57,719 train), same recipe as
+sql-v3-q3-06b, 38.4 min on Modal. Model: developmentseed/gazet-models/sql-v3up3-q3-06b.
+
+Lenient, plain (hinted):   sql-v3-q3-06b   sql-v3up3-q3-06b   diff
+  gold v1 (291)            48.5 (54.3)     45.7 (48.5)        -2.8
+  gold v2 (137)            59.1 (65.0)     58.4 (59.1)        -0.7
+  dev v1  (686)            78.1 (81.0)     78.7 (79.2)        +0.6
+  dev new (313)            68.7 (70.6)     69.0 (69.6)        +0.3
+  dev v3  (246)            82.5 (87.0)     81.7 (82.9)        -0.8
+No gain (all within noise; gold v1 slightly down), so no GRPO from it.
+
+Why gold v1 trails rl2-q3-06b-pub-lr1e5 (the demo model): rl2 gets 37 gold v1 questions right that rl-v3 misses,
+14 of them on br_sp_municipalities, nearly all a wrong *output column*: the v3 models return the code CD_MUN where
+the question asks for the name NM_MUN (Portuguese abbreviations), or compute an area instead of the official one.
+Name column of the reference missing from the prediction (gold v1, plain):
+                                br_sp correct   NM_MUN omitted (of 38)   any name column omitted (of 98)
+  modal-repro-sql-v2-q3-06b-pub     29/57             15                        21
+  rl2-q3-06b-pub-lr1e5              34/57              9                         9
+  sql-v3-q3-06b                     23/57             18                        27
+  sql-v3up3-q3-06b                  22/57             16                        14
+  rl-v3-q3-06b                      23/57             18                        21
+rl2's two RL rounds taught it to add identifying columns (code + name + state), which lenient matching rewards; one
+round from the v3 SFT (rl-v3, best adapter at step 80) has not yet. Next candidate: a second GRPO round from rl-v3.
+
+Full table:
+sql-v3up3-q3-06b__dev_new_v1__hints__minimal                313   91.4 [88-94]   65.8 [61-71]   69.6 [65-75]      0.2
+sql-v3up3-q3-06b__dev_new_v1__plain__minimal                313   91.7 [89-95]   65.5 [60-71]   69.0 [64-74]      0.2
+sql-v3up3-q3-06b__dev_v1__hints__minimal                    686   94.0 [92-96]   70.3 [67-74]   79.2 [76-82]      0.3
+sql-v3up3-q3-06b__dev_v1__plain__minimal                    686   94.5 [93-96]   69.4 [66-73]   78.7 [76-82]      0.2
+sql-v3up3-q3-06b__dev_v3__hints__minimal                    246   96.3 [94-98]   75.6 [70-81]   82.9 [78-87]      0.2
+sql-v3up3-q3-06b__dev_v3__plain__minimal                    246   94.3 [91-97]   74.8 [69-80]   81.7 [77-87]      0.2
+sql-v3up3-q3-06b__gold_v1__hints__minimal                   291   86.6 [82-90]   41.2 [36-47]   48.5 [43-54]      0.3
+sql-v3up3-q3-06b__gold_v1__plain__minimal                   291   86.6 [83-90]   38.5 [33-44]   45.7 [40-52]      0.2
+sql-v3up3-q3-06b__gold_v2__hints__minimal                   137   94.9 [91-98]   54.0 [46-63]   59.1 [51-67]      0.2
+sql-v3up3-q3-06b__gold_v2__plain__minimal                   137   94.2 [90-98]   54.7 [47-64]   58.4 [50-66]      0.2

@@ -131,6 +131,11 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   on gold v2 (+5) and dev v1 (+4), worse on gold v1 (-6). Not swapped into the demo yet (gold v1 is the main metric).
   Options: a second GRPO round from rl-v3 (`--prefilter-from` is not reusable: new start model), or SFT with the v3
   pairs upsampled.
+- `sql-v3up3-q3-06b` (v3 pairs x3, `chatml/v3_up3_pub`; `eval/sql-v3up3-q3-06b/report.txt`): no gain over sql-v3
+  (gold v1 45.7, -2.8, within noise), so no GRPO from it. The gold v1 gap to rl2 is mostly output columns: v3 models
+  return CD_MUN (code) where the question asks for NM_MUN (name) on br_sp_municipalities; rl2 learned over two RL
+  rounds to add identifying columns (name omitted in 9/98 gold v1 answers vs 21 for rl-v3). Next: second GRPO round
+  from rl-v3-q3-06b.
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
   unsloth 2026.12.10 / vllm 0.33.0 / torch 2.14.0 / transformers 5.18.0 / trl 1.20.0). Probe 512 samples in 3 s;
   smoke run 3 steps in 2.2 min. Start models, data and the lake can come from the volume (`/runs`, `/runs/data`).
