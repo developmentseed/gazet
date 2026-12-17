@@ -1,0 +1,32 @@
+rl-v3-q3-06b: GRPO from sql-v3-q3-06b on rl/v3_pub (2026-12-17, Modal A100-80GB, vLLM sampling)
+
+Recipe as rl2-q3-06b-pub-lr1e5: lr 1e-5, beta 0.02, 16 prompts x 8 samples per step, temperature 0.8, DAPO loss,
+--prefilter, keep-best adapter every 10 steps, KL stop 0.1. rl/v3_pub = rl/v2_pub (4,535) + 601 v3 questions.
+Prefilter (vLLM, 41,088 samples in 7 min; rewards 39 min): 2,674 of 5,136 sometimes right (never 385, always 2,077).
+167 steps in 46.6 min, mean reward 0.660; best 10-step window steps 71-80 (0.698), restored. KL ~0.008 at step 80.
+Model: developmentseed/gazet-models/rl-v3-q3-06b.
+
+Lenient execution match, plain prompts (hinted in brackets):
+                 sql-v3-q3-06b    rl-v3-q3-06b     diff     rl2-q3-06b-pub-lr1e5
+  gold v1 (291)  48.5 (54.3)      50.5 (59.1)      +2.0     56.4
+  gold v2 (137)  59.1 (65.0)      58.4 (63.5)      -0.7     53.3
+  dev v1  (686)  78.1 (81.0)      81.9 (82.5)      +3.8     77.7
+  dev new (313)  68.7 (70.6)      73.8 (74.4)      +5.1     -
+  dev v3  (246)  82.5 (87.0)      81.3 (81.3)      -1.2     -
+95% intervals: about +-5.5 points on gold v1, +-8 on gold v2, +-3 on dev v1, +-5 on dev new and dev v3.
+
+Reading: RL helps the in-distribution sets (dev v1, dev new) and execution rates; held-out gold barely moves. Against
+the demo model (rl2, two RL rounds) rl-v3 wins gold v2 and dev v1 and loses gold v1 by ~6 (within ~1 interval).
+Candidates: a second GRPO round from rl-v3 (rl2 needed two), or upsampling the v3 pairs in SFT.
+
+Full table:
+rl-v3-q3-06b__dev_new_v1__hints__minimal                    313   95.2 [93-97]   69.6 [65-75]   74.4 [70-79]      0.1
+rl-v3-q3-06b__dev_new_v1__plain__minimal                    313   93.9 [91-96]   69.0 [64-74]   73.8 [69-79]      0.1
+rl-v3-q3-06b__dev_v1__hints__minimal                        686   96.8 [95-98]   72.2 [69-76]   82.5 [80-85]      0.1
+rl-v3-q3-06b__dev_v1__plain__minimal                        686   97.1 [96-98]   72.2 [69-76]   81.9 [79-85]      0.1
+rl-v3-q3-06b__dev_v3__hints__minimal                        246   97.2 [95-99]   76.4 [71-82]   81.3 [76-86]      0.1
+rl-v3-q3-06b__dev_v3__plain__minimal                        246   96.7 [95-99]   76.4 [71-82]   81.3 [76-86]      0.1
+rl-v3-q3-06b__gold_v1__hints__minimal                       291   92.1 [89-95]   50.5 [45-56]   59.1 [53-65]      0.1
+rl-v3-q3-06b__gold_v1__plain__minimal                       291   90.4 [87-94]   43.0 [37-49]   50.5 [45-57]      0.1
+rl-v3-q3-06b__gold_v2__hints__minimal                       137   92.0 [87-96]   59.9 [52-68]   63.5 [55-72]      0.1
+rl-v3-q3-06b__gold_v2__plain__minimal                       137   92.0 [87-96]   56.9 [49-65]   58.4 [50-66]      0.1

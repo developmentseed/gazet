@@ -125,6 +125,12 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
 - `sql-v3-q3-06b` (SFT on v3_pub, same recipe; `eval/sql-v3-q3-06b/report.txt`, in gazet-models): plain lenient
   gold v1 48.5 (+3.1 vs the repro), **gold v2 59.1 (+13.1)**, dev v1 78.1 (+3.2), dev new 68.7, dev v3 82.5 (+35.8).
   Beats rl2-q3-06b-pub-lr1e5 on gold v2 (53.3) and dev v1 (77.7); below it on gold v1 (56.4). Next: GRPO from it.
+- `rl-v3-q3-06b` (GRPO from sql-v3-q3-06b on `rl/v3_pub` = rl/v2_pub + 601 v3 questions; `eval/rl-v3-q3-06b/report.txt`,
+  in gazet-models): plain lenient gold v1 50.5 (+2.0 vs SFT), gold v2 58.4, dev v1 81.9 (+3.8), dev new 73.8 (+5.1),
+  dev v3 81.3. Prefilter 46 min (vLLM 7 min of it), 167 steps 47 min. vs the demo model rl2-q3-06b-pub-lr1e5: better
+  on gold v2 (+5) and dev v1 (+4), worse on gold v1 (-6). Not swapped into the demo yet (gold v1 is the main metric).
+  Options: a second GRPO round from rl-v3 (`--prefilter-from` is not reusable: new start model), or SFT with the v3
+  pairs upsampled.
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
   unsloth 2026.12.10 / vllm 0.33.0 / torch 2.14.0 / transformers 5.18.0 / trl 1.20.0). Probe 512 samples in 3 s;
   smoke run 3 steps in 2.2 min. Start models, data and the lake can come from the volume (`/runs`, `/runs/data`).
