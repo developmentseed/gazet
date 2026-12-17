@@ -15,6 +15,7 @@ Usage (from the repo root):
     modal run --detach finetune/modal_sft.py --args "--run-name NAME --data chatml/v2_pub --base-model unsloth/Qwen3-0.6B \
         --epochs 2 --lr 2e-4 --batch-size 32 --lora-r 64 --max-seq-length 3072 --no-upload"
     modal volume get gazet-runs NAME/predictions dataset/generative/runs/modal/NAME/
+    modal run finetune/modal_sft.py::upload --run-name NAME     # a run trained with --no-upload -> gazet-models
 """
 import os
 import shlex
@@ -51,3 +52,12 @@ def train(argv: list[str]):
 @app.local_entrypoint()
 def main(args: str):
     train.remote(shlex.split(args))
+
+
+@app.function(image=image, volumes={"/runs": runs}, secrets=[modal.Secret.from_name("huggingface")], timeout=3600)
+def upload(run_name: str, repo: str = "developmentseed/gazet-models"):
+    """Upload a run folder from the volume to the model repo (for runs trained with --no-upload)."""
+    from huggingface_hub import HfApi
+    HfApi().upload_folder(repo_id=repo, folder_path=f"/runs/{run_name}", path_in_repo=run_name,
+                          ignore_patterns=["checkpoints/*"], commit_message=f"Add run {run_name}")
+    print(f"uploaded https://huggingface.co/{repo}/tree/main/{run_name}")
