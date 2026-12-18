@@ -172,6 +172,23 @@ SKILLS = [
     "output shaping: ST_AsGeoJSON, ST_AsText, ST_X/ST_Y, ROUND, string formatting of results",
 ]
 # v3 focus skills for the projected-coordinate bundles: the failure modes seen in the demo model and on gold v2.
+# v3.1: output-column choice. Training tables that have a code/ID and a name column, or an official value column
+# (gold v1 failures were mostly a code where a name was asked, or a computed area where the official one was asked).
+V31_NAMES_BUNDLES = [
+    ["airports"], ["ch_cities_lv95"], ["countries"], ["de_cities_utm"], ["geonames_cities"], ["nyc_taxi_zones"],
+    ["openflights_airlines"], ["ourairports"], ["paris_velib_stations"], ["populated_places"], ["states_provinces"],
+    ["uk_districts_bng"], ["uk_naptan_stops"], ["us_counties"], ["world_bank_indicators"], ["volcano_eruptions"],
+    ["countries", "world_bank_indicators"], ["states_provinces", "countries"], ["geonames_cities", "countries"],
+    ["ourairports", "countries"], ["airports", "countries"], ["us_counties", "us_airports_albers"],
+    ["uk_districts_bng", "uk_naptan_stops"], ["populated_places", "countries"], ["openflights_airlines", "countries"],
+    ["paris_velib_stations", "paris_trees"], ["nyc_taxi_zones", "nyc_taxi_trips"],
+]
+assert not any(t in HELD_OUT or t == "eu_nuts_regions" for b in V31_NAMES_BUNDLES for t in b), "held-out table in v3.1 bundles"
+NAMES_SKILLS = [
+    "output column choice: the table has both a code/ID column and a human-readable name column; the question asks for the things by what they are ('which counties', 'list the airports', 'name the provinces') without naming columns, so return the name column (add the code only if the question asks for codes or IDs)",
+    "official attribute vs computed value: the table has an official figure (population, area_sqkm, capacity, elevation, pop_est); use that column when the question asks for the official, reported or listed value, and compute from the geometry only when it asks for the measured or geometric value",
+    "joins and filters on codes, answers with names: join or filter through code columns (ISO codes, GEOID, IATA, station codes) but return the name columns the question asks about",
+]
 COLS_SKILLS = [
     "output lon/lat of rows from the lon/lat geometry (ST_X/ST_Y) on a table that also has projected x/y number columns; the projected columns are not longitude/latitude",
     "a point or box given in the projected CRS (easting/northing metres): filter or measure distances with the projected number columns, or ST_Transform that point to EPSG:4326 before comparing it with the lon/lat geometry",
@@ -345,8 +362,9 @@ def make_prompts(n, seed, out_dir="prompts", split="train"):
     out.mkdir(exist_ok=True)
     # Stratified: cycle skills/difficulties, walk a shuffled bundle list so coverage is even.
     bundles = {"eval": EVAL_BUNDLES, "evalnew": EVAL_NEW_BUNDLES, "new": NEW_BUNDLES, "v3cols": V3_COLS_BUNDLES, "v3proj": V3_PROJ_BUNDLES,
-               "v3nested": V3_NESTED_BUNDLES, "v3hard": V3_HARD_BUNDLES}.get(split, BUNDLES)[:]
-    skills = {"v3cols": COLS_SKILLS, "v3proj": PROJ_SKILLS, "v3nested": NESTED_SKILLS, "v3hard": HARD_SKILLS}.get(split, SKILLS)
+               "v3nested": V3_NESTED_BUNDLES, "v3hard": V3_HARD_BUNDLES, "v31names": V31_NAMES_BUNDLES}.get(split, BUNDLES)[:]
+    skills = {"v3cols": COLS_SKILLS, "v3proj": PROJ_SKILLS, "v3nested": NESTED_SKILLS, "v3hard": HARD_SKILLS,
+              "v31names": NAMES_SKILLS}.get(split, SKILLS)
     difficulties = ["hard"] if split == "v3hard" else DIFFICULTIES
     rnd.shuffle(bundles)
     for i in range(n):

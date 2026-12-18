@@ -1,0 +1,16 @@
+pass@8 (8 samples, temperature 0.8, top-p 0.95; samples in gazet-models/<run>/samples/, scored with passk.py), 2026-12-18
+
+run                      data     greedy  pass@1  pass@2  pass@4  pass@8  never   some always distinct
+rl2-v3-q3-06b            gold       52.9    49.0    56.8    62.6    66.7   33.3   37.5   29.2      6.4
+rl2-v3-q3-06b            gold2      65.0    60.6    69.7    76.0    80.3   19.7   43.8   36.5      5.6
+rl2-v3-q3-06b            devnew     74.4    71.6    78.3    83.3    87.5   12.5   34.8   52.7      5.9
+rl2-q3-06b-pub-lr1e5     gold       56.4    52.5    59.8    66.1    71.5   28.5   38.1   33.3      6.2
+rl2-q3-06b-pub-lr1e5     gold2      53.3    51.9    60.1    67.8    74.5   25.5   40.9   33.6      5.4
+rl2-q3-06b-pub-lr1e5     devnew     73.2    67.8    74.7    79.6    83.7   16.3   34.5   49.2      5.7
+
+Never-solved gold v1 questions of rl2-v3-q3-06b (97): 43 run with the right row count but other columns/values
+(code instead of name, computed instead of official values), 32 wrong logic (row count differs), 22 SQL errors (19
+binder: wrong column names). Mostly on held-out tables with coded or non-English column names (br_sp_municipalities
+23, zm_health_facilities 19, power_plants 15). Headroom for RL on gold v1 has shrunk (SFT Nov: greedy 48 -> pass@8
+69; rl2-v3: 52.9 -> 66.7) and never-solved grew (31% -> 33%): RL picks among answers it can produce, it does not reach
+these. Hence data v3.1 (output-column choice pairs; abbreviated / Portuguese / Spanish / French column names).
