@@ -11,6 +11,7 @@ Only {"messages"} is written per row; OUT_DIR/stats.json counts the parts.
 
 Usage: python export_v3.py OUT_DIR [--v2-pub runs/aug/hub/chatml/v2_pub] [--aug runs/aug/v2_pub] [--v3-only OUT.jsonl]
        [--v3-repeat N]   (chatml/v3_up3_pub: --v3-repeat 3)
+       [--v31 --extra-aug NAME=DIR ...]   (chatml/v31_pub: v3_pub + v3.1 pairs + abbreviated/foreign column names)
   --v3-only writes just the v3 training pairs (ChatML) to OUT.jsonl, as input for augment.py / repair.py.
 """
 import argparse
@@ -34,10 +35,11 @@ def read(path):
     return [json.loads(l) for l in Path(path).read_text().splitlines() if l.strip()]
 
 
-def v3_train(c, cards, share, drops):
+def v3_train(c, cards, share, drops, files=None, tag="v3"):
+    """Judge-correct pairs of `files` (default: the v3 chunks) through the export filters; tag keys the hint seed."""
     dev = set(json.loads(dev_split.V3_SCENARIOS.read_text()))
     out = []
-    for f in dev_split.v3_files():
+    for f in (files if files is not None else dev_split.v3_files()):
         for r in read(f):
             assert not set(r["tables"]) & harness.HELD_OUT and "eu_nuts_regions" not in r["tables"], f.name
             if r["judge"] != "correct" or r["scenario"] in dev:
@@ -50,7 +52,7 @@ def v3_train(c, cards, share, drops):
             if (used & {t.lower() for t in harness.TABLE_DOCS}) - {t.lower() for t in r["tables"]}:
                 drops["reads a table not in the prompt"] += 1
                 continue
-            key = f"v3:{r['scenario']}.{r['idx']}"
+            key = f"{tag}:{r['scenario']}.{r['idx']}"
             h = hints_mod.value_hints(c, r["tables"], r["question"]) if export._hinted(key, share) else None
             seen = hints_mod.norm("\n".join([r["question"], *(cards[t] for t in r["tables"]), *(h or [])]))
             if any(hints_mod.norm(v) not in seen for v in hints_mod._filter_literals(sql)):
@@ -68,22 +70,40 @@ def main():
     ap.add_argument("--hint-share", type=float, default=0.5)
     ap.add_argument("--v3-only")
     ap.add_argument("--v3-repeat", type=int, default=1, help="repeat the v3 pairs N times in train (upsampling)")
+    ap.add_argument("--v31", action="store_true", help="add the v3.1 pairs (runs/v31, output-column choice)")
+    ap.add_argument("--v31-only", help="write just the v3.1 training pairs (ChatML) to this file")
+    ap.add_argument("--extra-aug", action="append", default=[],
+                    help="NAME=DIR: add DIR/{rename,distract,repair}.jsonl as parts NAME_* (repeatable)")
     a = ap.parse_args()
     c = harness.con()
     cards = {t: harness.schema_card(c, t) for t in harness.TABLE_DOCS if t != "eu_nuts_regions"}
     drops = Counter()
     v3 = v3_train(c, cards, a.hint_share, drops)
+    v31_files = sorted((HERE / "runs" / "v31").glob("out_deepseek__deepseek-v4.1-flash__v31_*.judged.jsonl"))
+    v31 = v3_train(c, cards, a.hint_share, drops, v31_files, "v31") if (a.v31 or a.v31_only) else []
+    if a.v31_only:
+        Path(a.v31_only).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in v31))
+        print(f"{len(v31)} v3.1 training pairs -> {a.v31_only}; dropped {dict(drops)}")
+        return
     if a.v3_only:
         Path(a.v3_only).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in v3))
         print(f"{len(v3)} v3 training pairs -> {a.v3_only}; dropped {dict(drops)}")
         return
     v2p, aug = Path(a.v2_pub), Path(a.aug)
     parts = {"v2_pub": read(v2p / "sql" / "train.jsonl"), "v3": v3 * a.v3_repeat}
+    if v31:
+        parts["v31"] = v31
     for sub, tag in ((aug, ""), (aug / "v3", "v3_")):
         for kind in ("rename", "distract", "repair"):
             f = sub / f"{kind}.jsonl"
             if f.exists():
                 parts[f"{tag}{kind}"] = [{"messages": r["messages"]} for r in read(f)]
+    for spec in a.extra_aug:
+        name, d = spec.split("=", 1)
+        for kind in ("rename", "distract", "repair"):
+            f = Path(d) / f"{kind}.jsonl"
+            if f.exists() and f.stat().st_size:
+                parts[f"{name}_{kind}"] = [{"messages": r["messages"]} for r in read(f)]
     from tokenizers import Tokenizer
     import augment
     tok = Tokenizer.from_file(str(augment.TOKENIZER))
