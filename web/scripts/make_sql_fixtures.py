@@ -1,6 +1,6 @@
 """Write tests/fixtures/sql_prompts.json: SQL-tab prompts as Python builds them, for tests/sqlprompt.test.mjs, and
 tests/fixtures/sql_check.json: 40 questions (20 dev v3, 20 gold v1; seed 0) with the reference SQL and the GPU answers
-of the SQL tab's model (SQL_RUN, default rl-v31-q3-06b; gazet-models predictions, plain prompts), for tests/e2e.mjs sql.
+of the SQL tab's model (SQL_RUN, default rl2-v31-q3-06b; gazet-models predictions, plain prompts), for tests/e2e.mjs sql.
 
 Uses dataset/generative/student.py for the user and repair prompts, the real Qwen3 tokenizer
 chat template (cut at the answer, as `prompt_text` in finetune/train_hf_jobs_qwen35.py does) for the full text, and
@@ -68,7 +68,7 @@ for split, src, preds in (("devv3", "dev/dev_v3.jsonl", "devv3_plain"), ("gold",
     evals = {r["id"]: r for r in map(json.loads, Path(hf_hub_download(
         DATA, f"chatml/v3_pub/eval/{split}_plain.jsonl", repo_type="dataset")).open())}
     gpu = {r["id"]: r for r in map(json.loads, Path(hf_hub_download(
-        "developmentseed/gazet-models", f"{os.environ.get('SQL_RUN', 'rl-v31-q3-06b')}/predictions/{preds}.jsonl")).open())}
+        "developmentseed/gazet-models", f"{os.environ.get('SQL_RUN', 'rl2-v31-q3-06b')}/predictions/{preds}.jsonl")).open())}
     for p in random.Random(0).sample(pairs, 20):
         check.append(dict(id=p["id"], set=split, tables=p["tables"], question=p["question"], sql=p["sql"],
                           user=evals[p["id"]]["messages"][1]["content"], gpu=gpu[p["id"]]["text"]))

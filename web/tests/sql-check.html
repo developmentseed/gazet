@@ -17,7 +17,7 @@
       const qp = new URLSearchParams(location.search);
       const out = document.getElementById('out');
       const data = qp.get('data') ?? 'https://huggingface.co/datasets/developmentseed/gazet-sql-data/resolve/main/';
-      const modelUrl = qp.get('model') ?? 'https://huggingface.co/developmentseed/gazet-models/resolve/main/rl-v31-q3-06b/gguf/gazet-rl-v31-q3-06b-q4_k_m.gguf';
+      const modelUrl = qp.get('model') ?? 'https://huggingface.co/developmentseed/gazet-models/resolve/main/rl2-v31-q3-06b/gguf/gazet-rl2-v31-q3-06b-q4_k_m.gguf';
       const items = (await (await fetch('./fixtures/sql_check.json')).json()).slice(0, Number(qp.get('n') ?? 1e9));
       const cards = (await (await fetch(new URL('schema_cards.json', data))).json()).cards;
       const db = await SqlDb.open(SQL_DUCKDB, new URL('lake/', data).href);

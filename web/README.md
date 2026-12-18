@@ -33,7 +33,7 @@ The browser version of `dataset/generative/demo/app.py`: pick lake tables, ask a
 and a 0.6B model writes DuckDB spatial SQL that DuckDB-WASM runs on this page. Results show as a table (first 500
 rows) and on the map (geometry columns, or lon/lat columns); the SQL can be edited and run again without the model.
 
-- **Model:** `rl-v31-q3-06b` (Qwen3-0.6B, SFT on gazet's SQL data v3.1 + one GRPO round), q4_k_m GGUF, 397 MB, from
+- **Model:** `rl2-v31-q3-06b` (Qwen3-0.6B, SFT on gazet's SQL data v3.1 + two GRPO rounds), q4_k_m GGUF, 397 MB, from
   `developmentseed/gazet-models` (`VITE_SQL_MODEL_URL`). Context 4096, greedy, at most 512 new tokens. The prompt is
   built in `src/sqlprompt.ts`, byte-identical to training (`student.SYSTEM_MINIMAL`, `student.user_prompt` without
   value hints, the Qwen3 chat text as rendered in training, ending in `<think>\n\n</think>\n\n`) and sent as a raw
@@ -81,17 +81,18 @@ questions, plain prompts, seed 0), execution match against the reference SQL, bo
 
 | | browser, q4_k_m, with repair | GPU answers of the same model (`predictions/*_plain.jsonl`), same ids |
 |---|---|---|
-| dev v3 | 16/20 (lenient 16) | 16/20 (lenient 17) |
-| gold v1 | 10/20 (lenient 12) | 10/20 (lenient 13) |
-| all | **26/40** (lenient 28) | **26/40** (lenient 30) |
+| dev v3 | 16/20 (lenient 17) | 14/20 (lenient 15) |
+| gold v1 | 8/20 (lenient 10) | 10/20 (lenient 12) |
+| all | **24/40** (lenient 27) | **24/40** (lenient 27) |
 
-Browser and GPU agree on 32 of 40 (match or not; 4 go each way, from q4 quantisation); the SQL text is identical for
-12/40; 3/40 were retried. Median 22.7 s per answer in this run. (`rl2-v3-q3-06b`, the tab's first model: 24/40,
-lenient 27, against 26/40 for its GPU answers; median 21 s.)
+`rl2-v31-q3-06b`. The SQL text is identical to the GPU answer for 17/40; 3/40 were retried. Median 24.3 s per answer.
+Earlier models in the tab on the same 40 questions: `rl-v31-q3-06b` 26/40 (GPU 26/40), `rl2-v3-q3-06b` 24/40 (GPU
+26/40). 40 questions are too few to rank models (about +-15 points); the full GPU evaluation does that
+(`dataset/generative/eval/*/report.txt`).
 
 Speed and memory (headless Chromium, CPU, 4 threads by default: 6 were no faster, 2 half as fast, flash attention
 slower). On a quiet machine (load ~3; a first run at load ~40 gave the same answers, median 34 s): **median 21 s per
-answer, mean 28 s, 7-101 s** (rl2-v3-q3-06b; rl-v31-q3-06b, same size: median 22.7 s, mean 25.7 s), about 35 prompt tokens/s overall; the time is mostly reading the prompt (schema cards,
+answer, mean 28 s, 7-101 s** (rl2-v3-q3-06b; rl2-v31-q3-06b, same size: median 24.3 s, mean 27.5 s), about 35 prompt tokens/s overall; the time is mostly reading the prompt (schema cards,
 median 777 tokens, up to 2,000), so one-table questions take 7-15 s and multi-table ones longer. Native llama.cpp
 did q8_0 in 4.9 s per query. Model load 4.4-5.4 s from a local file, 14-25 s downloading from the Hub (curl: 10 s),
 3.4-4 s from the browser cache. Memory (RSS): renderer 1.1 GB with the Places tab loaded, 2.2-2.5 GB with the SQL
@@ -104,7 +105,7 @@ Places tab after these changes: `npm test` passes, `node tests/e2e.mjs model` gi
 places 42/42, and the same 47/56 on an export of `origin/main` run the same day (so not a regression of this branch;
 the 55/56 under Results below is from 2026-11-18), and `search "counties that border Loja"` returns the 17 counties.
 
-Limits: accuracy is the model's (`eval/rl-v31-q3-06b/report.txt`: gold v1 55.3% lenient on the GPU, over 291
+Limits: accuracy is the model's (`eval/rl2-v31-q3-06b/report.txt`: gold v1 58.4% lenient on the GPU, over 291
 questions), a little lower at q4_k_m; wrong answers usually run and look plausible, so the page shows the SQL and the
 prompt. Each table is fetched whole. No value hints (the Gradio demo's hints need the full lake in Python).
 
@@ -165,7 +166,7 @@ SQL tab (headless Chromium; `public/lake` -> a local lake directory for `sqlcomp
 
 ```bash
 node tests/e2e.mjs sqlcompat                 # reference SQL on DuckDB-WASM 1.32.0 and 1.33.1-dev136.0 vs Python DuckDB 2.0
-CHECK_QUERY='?model=/models/gazet-rl-v31-q3-06b-q4_k_m.gguf' node tests/e2e.mjs sql   # 40 questions, model in the page
+CHECK_QUERY='?model=/models/gazet-rl2-v31-q3-06b-q4_k_m.gguf' node tests/e2e.mjs sql   # 40 questions, model in the page
 node tests/e2e.mjs sqlui                     # dialog -> Download -> a question -> map (test-results-sql*.png), then a
                                              # second visit from the cache
 ```

@@ -14,9 +14,9 @@ import { answer, MAX_FEATURES, MAX_ROWS, runSql, type SqlAnswerRun } from './sql
 
 const MODEL_URL =
   import.meta.env.VITE_SQL_MODEL_URL ??
-  'https://huggingface.co/developmentseed/gazet-models/resolve/main/rl-v31-q3-06b/gguf/gazet-rl-v31-q3-06b-q4_k_m.gguf';
+  'https://huggingface.co/developmentseed/gazet-models/resolve/main/rl2-v31-q3-06b/gguf/gazet-rl2-v31-q3-06b-q4_k_m.gguf';
 const DATA_URL = import.meta.env.VITE_SQL_DATA_URL ?? 'https://huggingface.co/datasets/developmentseed/gazet-sql-data/resolve/main/';
-const MODEL_NAME = 'rl-v31-q3-06b';
+const MODEL_NAME = 'rl2-v31-q3-06b';
 const MODEL_MB = 397;
 const SKIP = new Set(['divisions_area', 'eu_nuts_regions']); // not SQL tables / not in the public lake
 
