@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>SQL tab: DuckDB-WASM compatibility</title></head>
+  <body>
+    <pre id="out">loading…</pre>
+    <script type="module">
+      // Replays reference SQL on one DuckDB-WASM build and compares with Python DuckDB's results
+      // (fixtures/sql_compat.json from scripts/sql_compat.py). tests/e2e.mjs sqlcompat reads window.result.
+      import { BUILDS } from './sql-builds.ts';
+      import { SqlDb } from '../src/sqldb.ts';
+      import { compareRows, wrapVarchar } from './sqlcompare.ts';
+
+      const qp = new URLSearchParams(location.search);
+      const out = document.getElementById('out');
+      const fx = await (await fetch('./fixtures/sql_compat.json')).json();
+      const db = await SqlDb.open(BUILDS[qp.get('build')], new URL(qp.get('lake') ?? '/lake/', location.href).href);
+      const results = [];
+      for (const p of fx.pairs.slice(0, Number(qp.get('n') ?? 1e9))) {
+        const r = { id: p.id, set: p.set };
+        try {
+          await db.ensureTables(p.tables);
+          const res = await db.query(wrapVarchar(p.sql));
+          r.runs = true;
+          const rows = res.rows.slice(0, 2000);
+          if (p.ref.error) r.refError = p.ref.error;
+          else Object.assign(r, compareRows(p.ref.rows, rows, p.ref.ncols, res.columns.length), { refRows: p.ref.rows.length, rows: rows.length });
+        } catch (e) {
+          r.runs = false;
+          r.error = String(e.message ?? e).split('\n')[0].slice(0, 200);
+          if (p.ref.error) r.refError = p.ref.error;
+        }
+        results.push(r);
+        out.textContent = `${results.length}/${fx.pairs.length}`;
+      }
+      window.result = { version: db.version, crsTypes: db.crsTypes, results };
+      out.textContent = JSON.stringify(window.result, null, 1);
+    </script>
+  </body>
+</html>

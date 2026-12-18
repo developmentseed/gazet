@@ -13,6 +13,7 @@
     "@duckdb/duckdb-wasm": "^1.32.0",
     "@wllama/wllama": "^3.13.0",
     "apache-arrow": "^17.0.0",
+    "duckdb-wasm-v2": "npm:@duckdb/duckdb-wasm@1.33.1-dev136.0",
     "hyparquet": "^1.33.1",
     "hyparquet-compressors": "^1.1.3",
     "maplibre-gl": "^6.19.0"
