@@ -149,6 +149,13 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   ST_DistanceSphere): both fixed, under 1 s each, 5 rows.
 - PR #21 (feat/data-v3 -> main) opened 2026-12-18, not merged. The Overture 2026-11-18.0 switch was already merged as
   PR #20 on 2026-12-16.
+- pass@8 (`eval/passk_v3/report.txt`): rl2-v3 gold v1 greedy 52.9 -> pass@8 66.7 (33% never solved), gold v2
+  65.0 -> 80.3; demo model rl2 gold v1 56.4 -> 71.5. Never-solved gold v1: 43/97 right rows but wrong columns or
+  values, on coded/non-English schemas. Decision (Daniel, 2026-12-18): option A, targeted data v3.1, then SFT + GRPO.
+- Data v3.1: `v31names` split (`harness.V31_NAMES_BUNDLES`, `NAMES_SKILLS`: name vs code columns, official vs computed
+  values) via `train_v31.sh` ($1.73, 1,147 judge-correct, 1,114 after filters); `augment.py --styles abbrev,foreign`
+  (columns as NM_MUN / CAP_MW or pt/es/fr words, table names kept; renamed views in schema `aug`), 6,784 checked
+  pairs. `chatml/v31_pub` (59,645 train) on the Hub. SFT `sql-v31-q3-06b` running on Modal.
 - `modal_grpo.py::sample`: pass@8 samples via Unsloth's vLLM (plain `vllm.LLM` needs nvcc, missing in the image),
   uploaded to `<run>/samples/` for `passk.py`.
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
