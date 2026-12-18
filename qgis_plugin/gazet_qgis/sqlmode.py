@@ -9,6 +9,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
+from typing import Callable
 
 from .vendor import cards, hints, student
 
@@ -133,14 +134,17 @@ class SqlEngine:
         h = hints.value_hints(self.con, tables, question) if use_hints else None
         return student.user_prompt(self.cards, tables, question, h)
 
-    def ask(self, server, tables: list[str], question: str, use_hints: bool = True, sql: str | None = None) -> Result:
-        """Write SQL with the model (or run the given `sql`), repairing up to REPAIR_TRIES times on a DuckDB error."""
+    def ask(self, server, tables: list[str], question: str, use_hints: bool = True,
+            on_step: Callable[[str, str], None] | None = None) -> Result:
+        """Write SQL with the model and run it, repairing up to REPAIR_TRIES times on a DuckDB error.
+        `on_step(kind, text)` reports each step as it happens (kinds: sql, error, repair, result)."""
+        step = on_step or (lambda kind, text: None)
         prompt = self.prompt(tables, question, use_hints)
         steps = [Step("prompt", prompt)]
-        if sql is None:
-            a = server.chat(student.SYSTEM_MINIMAL, prompt)
-            sql = clean_sql(a.text)
-            steps.append(Step("sql", sql, a.seconds))
+        a = server.chat(student.SYSTEM_MINIMAL, prompt)
+        sql = clean_sql(a.text)
+        steps.append(Step("sql", sql, a.seconds))
+        step("sql", sql)
         for attempt in range(1 + REPAIR_TRIES):
             try:
                 t = time.monotonic()
@@ -150,11 +154,13 @@ class SqlEngine:
             except Exception as e:
                 err = repair_error(e)
                 steps.append(Step("error", str(e).splitlines()[0][:300]))
-                if err is None or attempt == REPAIR_TRIES or server is None:
+                if err is None or attempt == REPAIR_TRIES:
                     raise QueryFailed(sql, steps) from e
+                step("error", str(e).splitlines()[0][:200])
                 a = server.chat(student.SYSTEM_MINIMAL, student.repair_prompt(prompt, sql, err))
                 sql = clean_sql(a.text)
                 steps.append(Step("repair", sql, a.seconds))
+                step("repair", sql)
         raise AssertionError("unreachable")
 
     def run(self, sql: str) -> Result:

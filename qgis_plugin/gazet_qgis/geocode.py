@@ -100,6 +100,56 @@ def merge_candidates(lists: list[list[dict]]) -> list[dict]:
     return sorted(out, key=lambda r: (-int(bool(r.get("is_substring_match"))), -(r.get("similarity") or 0), lvl(r)))
 
 
+def plural(word: str) -> str:
+    if word.endswith("y") and word[-2:-1] not in "aeiou":
+        return word[:-1] + "ies"
+    return word if word.endswith("s") else word + "s"
+
+
+def describe_plan(plan: dict, candidates: dict[str, dict]) -> str:
+    """The plan in words, for the panel: what the model decided, without JSON."""
+
+    def name(i: str) -> str:
+        c = candidates.get(i) or {}
+        bits = [b for b in (c.get("subtype"), c.get("country")) if b]
+        return f"{c.get('name') or i}" + (f" ({', '.join(bits)})" if bits else "")
+
+    def d(e: dict) -> str:
+        kind = planlang.op_of(e)
+        if kind == "ids":
+            ids = e["ids"] if isinstance(e["ids"], list) else [e["ids"]]
+            return " and ".join(dict.fromkeys(name(i) for i in ids))  # Natural Earth splits some features
+        if kind == "find":
+            what = (" or ".join(plural(t) for t in e["subtype"]) if e.get("subtype")
+                    else "admin areas" if e["find"] == "divisions" else "natural features")
+            out = what + (f" in {', '.join(e['country'])}" if e.get("country") else "")
+            if "largest" in e or "smallest" in e:
+                k = "largest" if "largest" in e else "smallest"
+                out = f"the {e[k]} {k} {out}" + (f" per {e['per']}" if e.get("per") else "")
+            for p in planlang.PREDICATES:
+                for sub in (e[p] if isinstance(e.get(p), list) else [e[p]] if p in e else []):
+                    verb = {"touches": "touch", "intersects": "intersect", "within": "lie within",
+                            "contains": "contain", "not_intersects": "do not intersect"}[p]
+                    out += f" that {verb} {d(sub)}"
+            return out
+        if kind == "buffer":
+            m = e["m"]
+            dist = f"{m / 1000:g} km" if abs(m) >= 1000 else f"{m:g} m"
+            return f"{d(e['buffer'])}, grown by {dist}"
+        if kind == "union":
+            return f"{d(e['union'])}, merged"
+        if kind == "intersection":
+            return f"the part of {d(e['intersection'][0])} inside {d(e['intersection'][1])}"
+        if kind == "difference":
+            return f"{d(e['difference'][0])} minus {d(e['difference'][1])}"
+        if kind == "half":
+            return f"the {e['side']}ern half of {d(e['half'])}"
+        return json.dumps(e)
+
+    s = d(plan)
+    return s[:1].upper() + s[1:]
+
+
 # ── the pipeline ──────────────────────────────────────────────────────────────
 
 
@@ -170,24 +220,29 @@ class Geocoder:
                         json_schema=planlang.plan_schema([c["id"] for c in candidates]))
         return planlang.parse_plan(a.text), a.seconds
 
-    def run(self, server, query: str, candidates: list[dict] | None = None, plan: dict | None = None) -> GeoResult:
-        """The whole pipeline. Pass `candidates` to skip place extraction and search (the user picked them), and
-        `plan` to skip the plan model too (the user edited it)."""
-        timings, places = {}, []
-        if candidates is None:
-            places, timings["places"] = self.places(server, query)
-            t = time.monotonic()
-            candidates = self.candidates(places)
-            timings["search"] = time.monotonic() - t
-            if not candidates:
-                raise ValueError(f"No candidates found for {places}")
-        if plan is None:
-            plan, timings["plan"] = self.make_plan(server, query, candidates)
+    def run(self, server, query: str, on_step: Callable[[str, str], None] | None = None) -> GeoResult:
+        """The whole pipeline, as the browser demo runs it. `on_step(kind, text)` reports each step as it happens
+        (kinds: places, candidates, plan, geometry, result)."""
+        step = on_step or (lambda kind, text: None)
+        timings = {}
+        places, timings["places"] = self.places(server, query)
+        step("places", ", ".join(places))
+        t = time.monotonic()
+        candidates = self.candidates(places)
+        timings["search"] = time.monotonic() - t
+        if not candidates:
+            raise ValueError(f"Nothing in the gazetteer matches {', '.join(places)}")
+        step("candidates", f"{len(candidates)} candidates")
+        plan, timings["plan"] = self.make_plan(server, query, candidates)
+        names = {c["id"]: c for c in candidates}
+        step("plan", describe_plan(plan, names))
         sources = {c["id"]: c["source"] for c in candidates}
         sql = planlang.compile_plan(plan, sources)
         log: list[str] = []
         t = time.monotonic()
         need = self.resolve(plan, sources)
+        n = sum(len(v) for v in need.values())
+        step("geometry", f"Reading the geometry of {n} feature{'s' * (n != 1)}")
         self.fetch_geometry(need, log.append)
         timings["geometry"] = time.monotonic() - t
         t = time.monotonic()

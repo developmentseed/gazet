@@ -7,12 +7,9 @@ Usage:
     python hints.py show TABLE[,TABLE] "question"     # print the hint lines
     python hints.py coverage FILE.jsonl               # how often hints supply the SQL's filter values
 """
-import json
 import re
-import sys
 import unicodedata
 from collections import defaultdict
-from pathlib import Path
 
 
 MAX_DISTINCT = 200_000   # skip columns with more distinct values than this (free text, ids of huge tables)

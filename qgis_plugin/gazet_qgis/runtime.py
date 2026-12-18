@@ -55,13 +55,12 @@ MODELS = {
             "Qwen3-0.6B fine-tuned (SFT + 2 GRPO rounds) to write DuckDB spatial SQL over any schema. "
             "52.9% / 65.0% exactly right on the held-out gold sets v1 / v2. About 5 s per query on a laptop CPU.",
         ),
-        Model(
-            "rl2-v3-q3-06b-q4", "sql", "SQL: rl2-v3-q3-06b q4_k_m (400 MB, faster, a bit less accurate)",
-            "rl2-v3-q3-06b/gguf/gazet-rl2-v3-q3-06b-q4_k_m.gguf", 400,
-            "The same SQL model, quantised to 4 bits: smaller and faster, slightly less accurate.",
-        ),
     ]
 }
+
+
+# The latest model for each task: the plugin always uses these (no model choice in the UI).
+LATEST = {"geocode": "plan-v5-smol135", "sql": "rl2-v3-q3-06b"}
 
 
 def _asset() -> str:

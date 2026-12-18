@@ -3,6 +3,8 @@ orchestrator (anything that can run a Processing algorithm, such as a QGIS MCP b
 
     processing.run("gazet:geocodeaoi", {"QUERY": "10 km buffer around Odisha", "OUTPUT": "memory:"})
     processing.run("gazet:texttosql", {"LAYERS": [layer], "QUESTION": "...", "OUTPUT": "memory:"})
+
+Both always use the latest model for their task (runtime.LATEST).
 """
 from __future__ import annotations
 
@@ -12,19 +14,13 @@ from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingException,
     QgsProcessingOutputString,
-    QgsProcessingParameterBoolean,
-    QgsProcessingParameterEnum,
     QgsProcessingParameterFeatureSink,
     QgsProcessingParameterMultipleLayers,
     QgsProcessingParameterString,
     QgsProcessingProvider,
 )
 
-from .runtime import MODELS
-
-
-def _keys(task: str) -> list[str]:
-    return [m.key for m in MODELS.values() if m.task == task]
+from .runtime import LATEST
 
 
 class _Base(QgsProcessingAlgorithm):
@@ -68,7 +64,6 @@ class GeocodeAoi(_Base):
 
     def initAlgorithm(self, config=None):  # noqa: N802
         self.addParameter(QgsProcessingParameterString("QUERY", "Description of the area"))
-        self.addParameter(QgsProcessingParameterEnum("MODEL", "Model", options=_keys("geocode"), defaultValue=0))
         self.addParameter(QgsProcessingParameterFeatureSink("OUTPUT", "AOI", QgsProcessing.SourceType.TypeVectorPolygon))
         self.addOutput(QgsProcessingOutputString("PLAN", "Plan (JSON)"))
         self.addOutput(QgsProcessingOutputString("SQL", "SQL"))
@@ -79,10 +74,8 @@ class GeocodeAoi(_Base):
         from .qgis_io import result_layer
 
         query = self.parameterAsString(parameters, "QUERY", context)
-        key = _keys("geocode")[self.parameterAsEnum(parameters, "MODEL", context)]
-        r = self.plugin.geocoder().run(self.plugin.runtime.server(key), query)
-        feedback.pushInfo(f"places: {r.places}")
-        feedback.pushInfo(f"plan: {json.dumps(r.plan)}")
+        r = self.plugin.geocoder().run(self.plugin.runtime.server(LATEST["geocode"]), query,
+                                       on_step=lambda kind, text: feedback.pushInfo(f"{kind}: {text}"))
         if not r.rows:
             raise QgsProcessingException("the plan returned no geometry")
         cols = [(c, "VARCHAR") for c in r.columns] + [("geometry", "GEOMETRY")]
@@ -105,10 +98,6 @@ class TextToSql(_Base):
     def initAlgorithm(self, config=None):  # noqa: N802
         self.addParameter(QgsProcessingParameterMultipleLayers("LAYERS", "Layers", QgsProcessing.SourceType.TypeVector))
         self.addParameter(QgsProcessingParameterString("QUESTION", "Question"))
-        self.addParameter(QgsProcessingParameterEnum("MODEL", "Model", options=_keys("sql"), defaultValue=0))
-        self.addParameter(QgsProcessingParameterBoolean("HINTS", "Value hints", defaultValue=True))
-        self.addParameter(QgsProcessingParameterString("SQL_IN", "SQL to run instead of asking the model",
-                                                       optional=True, multiLine=True))
         self.addParameter(QgsProcessingParameterFeatureSink("OUTPUT", "Result", QgsProcessing.SourceType.TypeVectorAnyGeometry))
         self.addOutput(QgsProcessingOutputString("SQL", "SQL"))
 
@@ -118,18 +107,12 @@ class TextToSql(_Base):
 
         layers = self.parameterAsLayerList(parameters, "LAYERS", context)
         question = self.parameterAsString(parameters, "QUESTION", context)
-        own = self.parameterAsString(parameters, "SQL_IN", context).strip() or None
-        key = _keys("sql")[self.parameterAsEnum(parameters, "MODEL", context)]
         tables = [self.plugin.register_layer(layer).name for layer in layers]
-        server = None if own else self.plugin.runtime.server(key)
         try:
-            res = self.plugin.sql_engine().ask(server, tables, question,
-                                               self.parameterAsBool(parameters, "HINTS", context), sql=own)
+            res = self.plugin.sql_engine().ask(self.plugin.runtime.server(LATEST["sql"]), tables, question,
+                                               on_step=lambda kind, text: feedback.pushInfo(f"{kind}: {text}"))
         except QueryFailed as e:
             raise QgsProcessingException(f"query failed: {e}\nSQL: {e.sql}") from e
-        for st in res.steps:
-            if st.kind != "prompt":
-                feedback.pushInfo(f"{st.kind}: {st.text}")
         crs = res.crs or (layers[0].crs().authid() if layers else "EPSG:4326")
         layer = result_layer(question[:60], res.columns, res.rows, res.geom_col, crs)
         dest = self._sink(parameters, context, layer)
