@@ -14,6 +14,13 @@ result a new layer, undo. No chat and no agent; the parts are plain functions, s
   the model becomes geometry), or a **selection** in a layer, matched by geometry or by shared columns such as
   `name`, so the features can then be edited with normal QGIS tools. Read-only: the same guard as the demo.
 
+| Find an area | Query layers |
+|---|---|
+| ![Dock, geocoder](docs/dock_geocode.png) | ![Dock, SQL](docs/dock_sql.png) |
+| ![Regions of Peru that touch the Pacific Ocean](docs/map_geocode.png) | ![Countries crossed by the Danube, selected](docs/map_sql_selection.png) |
+
+Screenshots from `scripts/screenshots.py` (offscreen QGIS, models on a laptop CPU).
+
 Linux and macOS. Everything is downloaded on first use into `<QGIS profile>/gazet/`:
 
 | What | Size | From |
