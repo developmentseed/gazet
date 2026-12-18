@@ -1,0 +1,13 @@
+[general]
+name=Gazet
+qgisMinimumVersion=3.34
+description=Local small language models for QGIS: find areas from a description, and query your layers in plain language (DuckDB SQL).
+about=Experimental. Two small models from developmentseed/gazet-models run on your CPU with llama.cpp: a 135M geocoder that turns "10 km buffer around Odisha" into an AOI layer, and a 0.6B model that writes DuckDB spatial SQL over the layers you pick, adding the result as a layer or selecting the matching features. Models, DuckDB and llama.cpp are downloaded on first use. Linux and macOS.
+version=0.1.0
+author=Development Seed
+email=info@developmentseed.org
+homepage=https://github.com/developmentseed/gazet
+tracker=https://github.com/developmentseed/gazet/issues
+repository=https://github.com/developmentseed/gazet
+experimental=True
+tags=geocoding,sql,llm,ai,duckdb,aoi
