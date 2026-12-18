@@ -1,0 +1,41 @@
+sql-v3-q3-06b: SFT on chatml/v3_pub (2026-12-17, Modal A100-80GB)
+
+Recipe as sql-v2-q3-06b-pub: unsloth/Qwen3-0.6B, LoRA r=64, 2 epochs, lr 2e-4, batch 32, max 3,072 tokens, seed 108.
+Data: chatml/v3_pub, 51,747 train (v2_pub 28,730 + v3 2,986 + renamed 7,329 + distractor 8,417 + repair 4,285).
+Training 36.7 min. Model: developmentseed/gazet-models/sql-v3-q3-06b. Baseline: modal-repro-sql-v2-q3-06b-pub, the
+same recipe on v2_pub, trained on Modal the same day (matches the original sql-v2-q3-06b-pub within noise).
+
+Lenient execution match, plain prompts (hinted in brackets):
+                 repro v2_pub     sql-v3-q3-06b     diff     rl2-q3-06b-pub-lr1e5 (best public small, RL)
+  gold v1 (291)  45.4 (52.6)      48.5 (54.3)       +3.1     56.4
+  gold v2 (137)  46.0 (50.4)      59.1 (65.0)      +13.1     53.3
+  dev v1  (686)  74.9 (76.4)      78.1 (81.0)       +3.2     77.7
+  dev new (313)  66.8 (64.5)      68.7 (70.6)       +1.9     -
+  dev v3  (246)  46.7 (48.4)      82.5 (87.0)      +35.8     -
+95% intervals: about +-5.5 points on gold v1, +-8 on gold v2, +-3 on dev v1, +-5 on dev v3.
+
+Reading: the v3 tables target projected CRSs, distance/measurement in metres and nested Overture fields; gold v2
+(held-out projected-CRS tables) gains beyond noise, dev v3 shows the new layouts are learned. Gold v1 is within
+noise and still below the RL model: next is GRPO from this run (rl/v3).
+
+Full table (exact match too):
+sql-v3-q3-06b__dev_new_v1__hints__minimal                   313   93.0 [90-96]   65.8 [61-71]   70.6 [66-75]      0.2
+sql-v3-q3-06b__dev_new_v1__plain__minimal                   313   90.4 [87-94]   65.2 [60-71]   68.7 [64-74]      0.3
+sql-v3-q3-06b__dev_v1__hints__minimal                       686   95.5 [94-97]   72.6 [69-76]   81.0 [78-84]      0.2
+sql-v3-q3-06b__dev_v1__plain__minimal                       686   95.2 [94-97]   70.1 [66-74]   78.1 [75-81]      0.2
+sql-v3-q3-06b__dev_v3__hints__minimal                       246   95.9 [93-98]   82.1 [77-87]   87.0 [83-91]      0.2
+sql-v3-q3-06b__dev_v3__plain__minimal                       246   95.9 [93-98]   78.5 [74-83]   82.5 [78-87]      0.2
+sql-v3-q3-06b__gold_v1__hints__minimal                      291   89.0 [86-92]   46.4 [41-52]   54.3 [48-60]      0.3
+sql-v3-q3-06b__gold_v1__plain__minimal                      291   87.3 [84-91]   40.9 [35-47]   48.5 [43-55]      0.3
+sql-v3-q3-06b__gold_v2__hints__minimal                      137   90.5 [85-95]   61.3 [53-70]   65.0 [57-73]      0.2
+sql-v3-q3-06b__gold_v2__plain__minimal                      137   92.7 [88-96]   56.2 [48-65]   59.1 [51-68]      0.2
+modal-repro-sql-v2-q3-06b-pub__dev_new_v1__hints__minimal   313   91.7 [88-95]   59.7 [55-65]   64.5 [60-70]      0.2
+modal-repro-sql-v2-q3-06b-pub__dev_new_v1__plain__minimal   313   91.4 [88-94]   61.7 [57-67]   66.8 [62-72]      0.2
+modal-repro-sql-v2-q3-06b-pub__dev_v1__hints__minimal       686   94.8 [93-97]   68.7 [65-72]   76.4 [73-80]      0.2
+modal-repro-sql-v2-q3-06b-pub__dev_v1__plain__minimal       686   94.9 [93-97]   67.2 [64-71]   74.9 [72-78]      0.2
+modal-repro-sql-v2-q3-06b-pub__dev_v3__hints__minimal       246   91.1 [87-94]   44.7 [39-51]   48.4 [42-54]      0.2
+modal-repro-sql-v2-q3-06b-pub__dev_v3__plain__minimal       246   90.2 [87-94]   42.7 [37-49]   46.7 [41-53]      0.1
+modal-repro-sql-v2-q3-06b-pub__gold_v1__hints__minimal      291   91.1 [88-94]   44.7 [39-50]   52.6 [47-58]      0.3
+modal-repro-sql-v2-q3-06b-pub__gold_v1__plain__minimal      291   88.3 [85-92]   39.2 [34-45]   45.4 [40-51]      0.3
+modal-repro-sql-v2-q3-06b-pub__gold_v2__hints__minimal      137   87.6 [82-93]   48.2 [40-56]   50.4 [42-58]      0.2
+modal-repro-sql-v2-q3-06b-pub__gold_v2__plain__minimal      137   92.7 [88-97]   43.8 [36-52]   46.0 [38-54]      0.2

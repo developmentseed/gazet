@@ -36,6 +36,10 @@ SYSTEM = student.SYSTEM_RULES
 
 
 def solver_for(source):
+    # GAZET_SOLVER overrides the choice, e.g. minimax/minimax-m3 for v3 dev pairs, so no Z.ai-served GLM output is
+    # used anywhere in publishable data (also not as a filter).
+    if os.environ.get("GAZET_SOLVER"):
+        return os.environ["GAZET_SOLVER"]
     return SOLVERS["deepseek"] if "deepseek" in source else SOLVERS["default"]
 
 

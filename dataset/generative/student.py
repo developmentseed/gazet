@@ -26,3 +26,12 @@ def user_prompt(cards, tables, question, hints=None):
         parts.append(HINTS_HEADER + "\n" + "\n".join("  " + h for h in hints))
     parts.append(f"Question: {question}")
     return "\n\n".join(parts)
+
+# Repair prompt: after a query fails, the retry is one new user turn holding the original prompt, the failed query
+# and DuckDB's error (first line); the answer is the corrected query. One turn, so SFT with train_on_responses_only
+# never learns the failed query. Training pairs come from repair.py; the demo's retry step should build the same text.
+REPAIR_TEMPLATE = "{prompt}\n\nThis query failed:\n{sql}\n\nDuckDB error:\n{error}\n\nWrite a corrected query."
+
+
+def repair_prompt(prompt, failed_sql, error):
+    return REPAIR_TEMPLATE.format(prompt=prompt, sql=failed_sql.strip(), error=error.strip())

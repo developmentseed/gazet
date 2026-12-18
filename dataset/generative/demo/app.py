@@ -4,10 +4,11 @@ The model runs in llama-server on CPU. The prompt is built by the same code as t
 (student.py, hints.py, harness.py are copied in by deploy.sh), so what you see is what was evaluated.
 
 Environment:
-    MODEL_REPO / MODEL_FILE   GGUF to serve (default: developmentseed/gazet-models, rl2-q3-06b-pub-lr1e5/gguf/...q8_0.gguf)
+    MODEL_REPO / MODEL_FILE   GGUF to serve (default: developmentseed/gazet-models, rl2-v3-q3-06b/gguf/...q8_0.gguf)
     DATA_REPO                 dataset with lake/*.parquet (default: developmentseed/gazet-sql-data)
     HF_TOKEN                  read access to both (Space secret)
     LLAMA_SERVER              llama-server binary (default /opt/llama/llama-server, as installed by the Dockerfile)
+    REPAIR_TRIES              retries after a DuckDB error, with the failed query and error in the prompt (default 2)
 """
 import html
 import ipaddress
@@ -29,7 +30,7 @@ from huggingface_hub import hf_hub_download, snapshot_download
 
 HERE = Path(__file__).parent
 MODEL_REPO = os.environ.get("MODEL_REPO", "developmentseed/gazet-models")
-MODEL_FILE = os.environ.get("MODEL_FILE", "rl2-q3-06b-pub-lr1e5/gguf/gazet-rl2-q3-06b-pub-lr1e5-q8_0.gguf")
+MODEL_FILE = os.environ.get("MODEL_FILE", "rl2-v3-q3-06b/gguf/gazet-rl2-v3-q3-06b-q8_0.gguf")
 DATA_REPO = os.environ.get("DATA_REPO", "developmentseed/gazet-sql-data")
 PORT = 8081
 MAX_ROWS, MAX_FEATURES, QUERY_SECONDS = 500, 2000, 30
@@ -238,6 +239,17 @@ def ask_model(system, user):
     return sql, time.time() - t0, t
 
 
+REPAIR_TRIES = int(os.environ.get("REPAIR_TRIES", "2"))  # repair pairs fix one error each; a query can have two
+
+
+def repair_error(e):
+    """DuckDB's error as the repair training pairs show it (harness.exec_one: 'Type: first line'), or None when a retry
+    cannot help: the demo's read-only guard, and timeouts (interrupted queries), which repair.py never trained on."""
+    if isinstance(e, ValueError) or "INTERRUPT" in type(e).__name__.upper():
+        return None
+    return f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
+
+
 def pretty(sql):
     """Indented SQL for display. Only the display changes: the query that runs is the model's text."""
     try:
@@ -320,17 +332,28 @@ def answer(tables, question, use_hints):
     speed = (f"prompt {timings.get('prompt_n', '?')} tokens at {timings.get('prompt_per_second', 0):.0f} tok/s, "
              f"answer {timings.get('predicted_n', '?')} tokens at {timings.get('predicted_per_second', 0):.0f} tok/s") if timings else ""
     status = f"Model: {secs:.1f} s ({speed})."
-    try:
-        t0 = time.time()
-        df = run_sql(sql)
-        status += f" Query: {len(df)} rows in {time.time() - t0:.2f} s" + (f" (first {MAX_FEATURES})" if len(df) == MAX_FEATURES else "") + "."
-        return pretty(sql), status, df.head(MAX_ROWS), map_update(features(df)), prompt
-    except Exception as e:
-        return pretty(sql), status + f" Query failed: {str(e).splitlines()[0][:300]}", None, map_update([]), prompt
+    shown_prompt = prompt
+    for attempt in range(1 + REPAIR_TRIES):
+        try:
+            t0 = time.time()
+            df = run_sql(sql)
+            status += f" Query: {len(df)} rows in {time.time() - t0:.2f} s" + (f" (first {MAX_FEATURES})" if len(df) == MAX_FEATURES else "") + "."
+            return pretty(sql), status, df.head(MAX_ROWS), map_update(features(df)), shown_prompt
+        except Exception as e:
+            err = repair_error(e)
+            if err is None or attempt == REPAIR_TRIES:
+                return pretty(sql), status + f" Query failed: {str(e).splitlines()[0][:300]}", None, map_update([]), shown_prompt
+            # Retry: the failed query and DuckDB's error go back to the model in the training format.
+            shown_prompt = student.repair_prompt(prompt, sql, err)
+            try:
+                sql, secs, _ = ask_model(student.SYSTEM_MINIMAL, shown_prompt)
+            except Exception as e2:
+                return pretty(sql), status + f" Query failed: {err[:300]}; repair request failed: {e2}", None, map_update([]), shown_prompt
+            status += f" Attempt {attempt + 1} failed ({err[:120]}); retried in {secs:.1f} s."
 
 
 with gr.Blocks(title="Gazet SQL demo") as demo:
-    gr.Markdown("## Gazet SQL demo\nA 0.8B model writes DuckDB spatial SQL for your question, on CPU. "
+    gr.Markdown("## Gazet SQL demo\nA 0.6B model writes DuckDB spatial SQL for your question, on CPU; if the query fails, it gets the error and tries again. "
                 "Tables marked *(new)* were never seen in training.")
     with gr.Row():
         with gr.Column(scale=2):

@@ -56,8 +56,13 @@ def load_jsonl(path):
 
 def setup_lake(rl_data):
     """Download the lake and the harness code into one folder (harness reads HERE/lake) and import it."""
-    from huggingface_hub import snapshot_download
-    snap = pathlib.Path(snapshot_download(DATASET, repo_type="dataset", allow_patterns=["lake/*", f"{rl_data}/*", f"{rl_data}/**/*"]))
+    local = pathlib.Path(os.environ.get("GAZET_DATA_ROOT", "/nonexistent"))
+    if (local / rl_data / "train.jsonl").exists() and (local / "lake").exists():  # Modal: unpublished data on the volume
+        snap = local
+    else:
+        from huggingface_hub import snapshot_download
+        snap = pathlib.Path(snapshot_download(DATASET, repo_type="dataset", allow_patterns=["lake/*", f"{rl_data}/*", f"{rl_data}/**/*"]))
+    print(f"RL data and lake from {snap}")
     work = pathlib.Path("/tmp/gen")
     shutil.copytree(snap / rl_data / "code", work, dirs_exist_ok=True)
     if not (work / "lake").exists():
@@ -98,6 +103,16 @@ def prefilter(model, tokenizer, rows, a, reward_fn):
     texts = [prompt_text(tokenizer, r["messages"]) for r in rows]
     order = sorted(range(len(rows)), key=lambda i: len(texts[i]))
     n, counts, t0 = a.num_generations, [0] * len(rows), time.time()
+    if a.vllm:  # all questions in one vLLM call: same sampling, minutes instead of hours
+        from vllm import SamplingParams
+        outs = model.fast_generate([texts[i] for i in order], sampling_params=SamplingParams(
+            n=n, temperature=a.temperature, max_tokens=a.max_completion_length))
+        comps = [c.text for o in outs for c in o.outputs]
+        refs = [rows[i]["sql"] for i in order for _ in range(n)]
+        rewards = reward_fn(None, comps, refs)
+        for j, i in enumerate(order):
+            counts[i] = int(sum(rewards[j * n:(j + 1) * n]))
+        order = []
     for start in range(0, len(order), 16):
         idx = order[start:start + 16]
         enc = tokenizer([texts[i] for i in idx], return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
@@ -116,7 +131,7 @@ def prefilter(model, tokenizer, rows, a, reward_fn):
     return keep
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-name", required=True)
     ap.add_argument("--init-run", required=True, help="SFT run whose merged model RL starts from")
@@ -144,7 +159,9 @@ def main():
     ap.add_argument("--max-eval-prompts", type=int)
     ap.add_argument("--seed", type=int, default=108)
     ap.add_argument("--no-upload", action="store_true", help="smoke test: upload nothing")
-    a = ap.parse_args()
+    ap.add_argument("--vllm", action="store_true", help="sample with vLLM (Unsloth fast_inference): prefilter and GRPO rollouts")
+    ap.add_argument("--vllm-mem", type=float, default=0.45, help="GPU memory share for vLLM")
+    a = ap.parse_args(argv)
 
     rl_dir, consistency = setup_lake(a.rl_data)
     from huggingface_hub import HfApi, snapshot_download
@@ -155,9 +172,13 @@ def main():
     import evaluate  # shipped with the harness code: extract_sql, the same answer parsing as scoring
 
     set_seed(a.seed)
-    init = pathlib.Path(snapshot_download(MODEL_REPO, allow_patterns=[f"{a.init_run}/merged/*"])) / a.init_run / "merged"
-    model, tokenizer = FastLanguageModel.from_pretrained(str(init), max_seq_length=a.max_seq_length, load_in_4bit=False,
-                                                         fast_inference=False)
+    run_root = pathlib.Path(os.environ.get("GAZET_RUN_ROOT", "/tmp/run"))
+    init = run_root / a.init_run / "merged"  # Modal: an SFT run on the volume, published or not
+    if not (init / "config.json").exists():
+        init = pathlib.Path(snapshot_download(MODEL_REPO, allow_patterns=[f"{a.init_run}/merged/*"])) / a.init_run / "merged"
+    print(f"start model {init}")
+    extra = dict(fast_inference=True, max_lora_rank=a.lora_r, gpu_memory_utilization=a.vllm_mem) if a.vllm else dict(fast_inference=False)
+    model, tokenizer = FastLanguageModel.from_pretrained(str(init), max_seq_length=a.max_seq_length, load_in_4bit=False, **extra)
     tokenizer = getattr(tokenizer, "tokenizer", tokenizer)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -182,7 +203,9 @@ def main():
 
     api = HfApi()
     if a.prefilter_from:
-        path = api.hf_hub_download(MODEL_REPO, f"{a.prefilter_from}/prefilter.jsonl")
+        path = run_root / a.prefilter_from / "prefilter.jsonl"
+        if not path.exists():
+            path = api.hf_hub_download(MODEL_REPO, f"{a.prefilter_from}/prefilter.jsonl")
         kept = {json.loads(line)["id"] for line in pathlib.Path(path).read_text().splitlines() if line.strip()}
         rows = [r for r in rows if r["id"] in kept]
         print(f"prefilter from {a.prefilter_from}: {len(rows):,} questions")
@@ -192,7 +215,8 @@ def main():
         FastLanguageModel.for_training(model)
         stats.update(calls=0, ok=0)
         # Saved right away: the prefilter is the slowest part of a run, and later runs can reuse it.
-        pf = pathlib.Path("/tmp/prefilter.jsonl")
+        (run_root / a.run_name).mkdir(parents=True, exist_ok=True)
+        pf = run_root / a.run_name / "prefilter.jsonl"  # in the run folder (on Modal: the volume)
         pf.write_text("".join(json.dumps({"id": r["id"]}) + "\n" for r in rows))
         if not a.no_upload:
             api.upload_file(path_or_fileobj=str(pf), path_in_repo=f"{a.run_name}/prefilter.jsonl", repo_id=MODEL_REPO,
@@ -208,6 +232,7 @@ def main():
         max_steps=steps, lr_scheduler_type="constant_with_warmup", warmup_steps=5, weight_decay=0.0,
         optim="adamw_8bit", bf16=True, max_grad_norm=0.2, logging_steps=1, save_strategy="no", report_to="none",
         mask_truncated_completions=True, loss_type="dapo", seed=a.seed, remove_unused_columns=False,
+        **(dict(use_vllm=True) if a.vllm else {}),
     )
     fields = set(GRPOConfig.__dataclass_fields__)
     print(f"GRPOConfig: dropped unsupported {sorted(set(want) - fields)}")
@@ -249,13 +274,15 @@ def main():
     minutes = (time.time() - t0) / 60
     print(f"training took {minutes:.1f} min; mean reward {stats['ok'] / max(stats['calls'], 1):.3f} over {stats['calls']} answers")
 
-    out = pathlib.Path("/tmp/run") / a.run_name
+    out = run_root / a.run_name
     out.mkdir(parents=True, exist_ok=True)
     (out / "log_history.json").write_text(json.dumps(trainer.state.log_history, indent=1))
     model.save_pretrained(str(out / "adapter"))
     tokenizer.save_pretrained(str(out / "adapter"))
     FastLanguageModel.for_inference(model)
-    ev = pathlib.Path(snapshot_download(DATASET, repo_type="dataset", allow_patterns=[f"{a.eval_data}/eval/*"])) / a.eval_data / "eval"
+    ev = pathlib.Path(os.environ.get("GAZET_DATA_ROOT", "/nonexistent")) / a.eval_data / "eval"
+    if not ev.exists():
+        ev = pathlib.Path(snapshot_download(DATASET, repo_type="dataset", allow_patterns=[f"{a.eval_data}/eval/*"])) / a.eval_data / "eval"
     (out / "predictions").mkdir(exist_ok=True)
     for f in sorted(ev.glob("*.jsonl")):
         rows = load_jsonl(f)[:a.max_eval_prompts]
