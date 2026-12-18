@@ -1,5 +1,5 @@
 /**
- * The text-to-SQL model in the browser: rl2-v3-q3-06b (Qwen3-0.6B fine-tuned on DuckDB spatial SQL), q4_k_m GGUF, run
+ * The text-to-SQL model in the browser: rl-v31-q3-06b (Qwen3-0.6B fine-tuned on DuckDB spatial SQL), q4_k_m GGUF, run
  * by wllama. The prompt text is built here (src/sqlprompt.ts, byte-identical to training) and sent as a raw
  * completion, so the GGUF's own chat template plays no part. Greedy, at most 512 new tokens, as in evaluation.
  */

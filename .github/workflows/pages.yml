@@ -23,7 +23,7 @@ env:
   # Index for one Overture release; rebuild it (web/scripts/build_data.py) before that release leaves S3.
   VITE_DATA_URL: https://huggingface.co/datasets/developmentseed/gazet-sql-data/resolve/main/web-demo/overture-2026-11-18.0/
   # SQL tab: the text-to-SQL model; its lake tables and schema cards come from gazet-sql-data.
-  VITE_SQL_MODEL_URL: https://huggingface.co/developmentseed/gazet-models/resolve/main/rl2-v3-q3-06b/gguf/gazet-rl2-v3-q3-06b-q4_k_m.gguf
+  VITE_SQL_MODEL_URL: https://huggingface.co/developmentseed/gazet-models/resolve/main/rl-v31-q3-06b/gguf/gazet-rl-v31-q3-06b-q4_k_m.gguf
 
 jobs:
   build:
