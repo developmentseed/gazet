@@ -155,7 +155,11 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
 - Data v3.1: `v31names` split (`harness.V31_NAMES_BUNDLES`, `NAMES_SKILLS`: name vs code columns, official vs computed
   values) via `train_v31.sh` ($1.73, 1,147 judge-correct, 1,114 after filters); `augment.py --styles abbrev,foreign`
   (columns as NM_MUN / CAP_MW or pt/es/fr words, table names kept; renamed views in schema `aug`), 6,784 checked
-  pairs. `chatml/v31_pub` (59,645 train) on the Hub. SFT `sql-v31-q3-06b` running on Modal.
+  pairs. `chatml/v31_pub` (59,645 train) on the Hub.
+- `sql-v31-q3-06b` (`eval/sql-v31-q3-06b/report.txt`): gold v1 51.9 (+3.4 vs sql-v3, n.s.), name column omitted 4/98
+  (sql-v3 27, rl2-v3 13), br_sp_municipalities 37/57 (best of any model); gold v2 57.7 (hinted -6.6, borderline).
+  GRPO `rl-v31-q3-06b` from it running. PR #21 was merged 2026-12-18; the later commits are on `feat/data-v31`.
+  Browser SQL tab: PR #23 (`feat/browser-sql-tab`).
 - `modal_grpo.py::sample`: pass@8 samples via Unsloth's vLLM (plain `vllm.LLM` needs nvcc, missing in the image),
   uploaded to `<run>/samples/` for `passk.py`.
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
