@@ -10,7 +10,7 @@ pinned: false
 
 # Gazet SQL demo
 
-A 0.6B model (Qwen3-0.6B, fine-tuned, then two rounds of RL on an execution reward) that writes DuckDB spatial SQL from a question and table descriptions, running on CPU with
+A 0.6B model (Qwen3-0.6B, fine-tuned on data v3.1, then RL on an execution reward; `rl-v31-q3-06b`) that writes DuckDB spatial SQL from a question and table descriptions, running on CPU with
 llama.cpp, the same way it would run on a laptop. Pick tables, ask a question, and the app shows the SQL, runs it
 on the data, and maps the result.
 
@@ -35,7 +35,7 @@ LLAMA_SERVER=$(which llama-server) .venv/bin/python app.py    # then open http:/
 ```
 
 The first start downloads the data (about 210 MB) and the model (640 MB, q8_0). For the smaller q4_k_m file (400 MB),
-set `MODEL_FILE=rl2-v3-q3-06b/gguf/gazet-rl2-v3-q3-06b-q4_k_m.gguf`.
+set `MODEL_FILE=rl-v31-q3-06b/gguf/gazet-rl-v31-q3-06b-q4_k_m.gguf`.
 
 ## Hosting
 

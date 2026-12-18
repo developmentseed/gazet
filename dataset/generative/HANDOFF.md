@@ -48,7 +48,7 @@ PR #17 was squash-merged into `main` on 2026-11-21 (`0f959c3`). Research snapsho
 | Retrain for release | done except RL2 | `eval/public_release/report.txt`: sql-v1-r16, sql-v2 (2B, 0.6B, Coder-0.5B), joint-v1-q3-06b and RL round 1 retrained on `*_pub` data (no EU NUTS, no Z.ai-served pairs) and published in `gazet-models`; mostly within noise of the originals (RL1 -4.8 on dev v1). RL round 2 trained but was canceled at save when HF Jobs credits ran out. Rerun after a top-up: `hf jobs uv run --detach --flavor a100-large --timeout 12h --secrets HF_TOKEN finetune/train_grpo_hf_jobs.py --run-name rl2-q3-06b-pub --init-run rl-q3-06b-lr2e5-pub --rl-data rl/v2_pub --eval-data chatml/v2_pub --lr 2e-5 --prefilter`, then `score_run.sh` + `to_gguf.sh` and point `demo/app.py` back at it. All code now defaults to the public repos. **After that, delete the private repos `gazet-sql-qwen35` and `gazet-generative-sql`** (decided; they hold only content that cannot be published, incl. the original rl2-q3-06b) |
 | RL2 public rerun | done | First rerun (lr 2e-5) collapsed: `eval/rl2-q3-06b-pub/report.txt`. Second, `rl2-q3-06b-pub-lr1e5` (lr 1e-5, keep-best adapter from step 70, KL max 0.026): gold v1 56.4 / gold v2 53.3 / dev v1 77.7 (`eval/rl2-q3-06b-pub-lr1e5/report.txt`), the best public small SQL model and the Gradio demo's model. `train_grpo_hf_jobs.py` keeps the best adapter, stops at KL > 0.1 (`--kl-stop`), saves `<run>/prefilter.jsonl` and reuses one with `--prefilter-from` (a rerun from the same start can skip the 3 h prefilter: `--prefilter-from rl2-q3-06b-pub-lr1e5`). On 2026-11-21 the collapsed `rl2-q3-06b-pub/` folder and the private repos `gazet-sql-qwen35` and `gazet-generative-sql` were deleted (decided). The original `rl2-q3-06b` is gone with them. The one-off launchers in `runs/` still name `gazet-generative-sql`: point them at `gazet-sql-data` (`rl/v1_pub`, `rl/v2_pub`) before reusing them |
 | Browser demo hosting | done | GitHub Pages at https://developmentseed.org/gazet/ (`.github/workflows/pages.yml`); model and index from the Hub; mobile warning before the ~200 MB download. Overture release 2026-10-21.0 leaves S3 around 2026-12-21: rebuild the index before then (`web/README.md`) |
-| Data v3 + Modal | done | `chatml/v3_pub` (51,747: v3 tables, renamed schemas, distractors, repairs), Modal SFT/GRPO with vLLM; `rl2-v3-q3-06b` best public small SQL model (gold v2 65.0, dev v1 81.3; gold v1 52.9 vs 56.4 n.s.), demo default on feat/data-v3 |
+| Data v3 / v3.1 + Modal | done | `chatml/v3_pub`, `chatml/v31_pub` (output-column choice, coded/foreign column names); Modal SFT/GRPO with vLLM. `rl-v31-q3-06b`: gold v1 55.3, gold v2 61.3, dev v1 81.3, not worse than the old demo model anywhere; demo default. Browser SQL tab: PR #23 |
 | **RL on the joint model** | **next** | Round 2 recipe (`runs/rl2/launch.sh`) from `joint-v1-q3-06b`; target rl2's 58% / 58% on gold while gazet stays ~83% |
 | Fine-tune sweep | after that | |
 
@@ -158,7 +158,12 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   pairs. `chatml/v31_pub` (59,645 train) on the Hub.
 - `sql-v31-q3-06b` (`eval/sql-v31-q3-06b/report.txt`): gold v1 51.9 (+3.4 vs sql-v3, n.s.), name column omitted 4/98
   (sql-v3 27, rl2-v3 13), br_sp_municipalities 37/57 (best of any model); gold v2 57.7 (hinted -6.6, borderline).
-  GRPO `rl-v31-q3-06b` from it running. PR #21 was merged 2026-12-18; the later commits are on `feat/data-v31`.
+  PR #21 was merged 2026-12-18; the later commits are on `feat/data-v31`.
+- **`rl-v31-q3-06b`** (GRPO from sql-v31; `eval/rl-v31-q3-06b/report.txt`, in gazet-models with GGUF): plain lenient
+  gold v1 55.3, gold v2 61.3, dev v1 81.3, dev new 74.4, dev v3 85.4; name column omitted 3/98. vs the old demo model:
+  gold v1 -1.0 (n.s.), gold v2 +8.0, dev v1 +3.6 (paired): the first v3 model not worse anywhere. vs rl2-v3: gold v1
+  +2.4, gold v2 -3.6 (both n.s.). Gradio demo default now (feat/data-v31). Next: a second GRPO round from it (Modal
+  budget is used up: ~$38 of ~$42).
   Browser SQL tab: PR #23 (`feat/browser-sql-tab`).
 - `modal_grpo.py::sample`: pass@8 samples via Unsloth's vLLM (plain `vllm.LLM` needs nvcc, missing in the image),
   uploaded to `<run>/samples/` for `passk.py`.
