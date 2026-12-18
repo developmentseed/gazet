@@ -48,6 +48,7 @@ PR #17 was squash-merged into `main` on 2026-11-21 (`0f959c3`). Research snapsho
 | Retrain for release | done except RL2 | `eval/public_release/report.txt`: sql-v1-r16, sql-v2 (2B, 0.6B, Coder-0.5B), joint-v1-q3-06b and RL round 1 retrained on `*_pub` data (no EU NUTS, no Z.ai-served pairs) and published in `gazet-models`; mostly within noise of the originals (RL1 -4.8 on dev v1). RL round 2 trained but was canceled at save when HF Jobs credits ran out. Rerun after a top-up: `hf jobs uv run --detach --flavor a100-large --timeout 12h --secrets HF_TOKEN finetune/train_grpo_hf_jobs.py --run-name rl2-q3-06b-pub --init-run rl-q3-06b-lr2e5-pub --rl-data rl/v2_pub --eval-data chatml/v2_pub --lr 2e-5 --prefilter`, then `score_run.sh` + `to_gguf.sh` and point `demo/app.py` back at it. All code now defaults to the public repos. **After that, delete the private repos `gazet-sql-qwen35` and `gazet-generative-sql`** (decided; they hold only content that cannot be published, incl. the original rl2-q3-06b) |
 | RL2 public rerun | done | First rerun (lr 2e-5) collapsed: `eval/rl2-q3-06b-pub/report.txt`. Second, `rl2-q3-06b-pub-lr1e5` (lr 1e-5, keep-best adapter from step 70, KL max 0.026): gold v1 56.4 / gold v2 53.3 / dev v1 77.7 (`eval/rl2-q3-06b-pub-lr1e5/report.txt`), the best public small SQL model and the Gradio demo's model. `train_grpo_hf_jobs.py` keeps the best adapter, stops at KL > 0.1 (`--kl-stop`), saves `<run>/prefilter.jsonl` and reuses one with `--prefilter-from` (a rerun from the same start can skip the 3 h prefilter: `--prefilter-from rl2-q3-06b-pub-lr1e5`). On 2026-11-21 the collapsed `rl2-q3-06b-pub/` folder and the private repos `gazet-sql-qwen35` and `gazet-generative-sql` were deleted (decided). The original `rl2-q3-06b` is gone with them. The one-off launchers in `runs/` still name `gazet-generative-sql`: point them at `gazet-sql-data` (`rl/v1_pub`, `rl/v2_pub`) before reusing them |
 | Browser demo hosting | done | GitHub Pages at https://developmentseed.org/gazet/ (`.github/workflows/pages.yml`); model and index from the Hub; mobile warning before the ~200 MB download. Overture release 2026-10-21.0 leaves S3 around 2026-12-21: rebuild the index before then (`web/README.md`) |
+| Data v3 + Modal | done | `chatml/v3_pub` (51,747: v3 tables, renamed schemas, distractors, repairs), Modal SFT/GRPO with vLLM; `rl2-v3-q3-06b` best public small SQL model (gold v2 65.0, dev v1 81.3; gold v1 52.9 vs 56.4 n.s.), demo default on feat/data-v3 |
 | **RL on the joint model** | **next** | Round 2 recipe (`runs/rl2/launch.sh`) from `joint-v1-q3-06b`; target rl2's 58% / 58% on gold while gazet stays ~83% |
 | Fine-tune sweep | after that | |
 
@@ -136,6 +137,12 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   return CD_MUN (code) where the question asks for NM_MUN (name) on br_sp_municipalities; rl2 learned over two RL
   rounds to add identifying columns (name omitted in 9/98 gold v1 answers vs 21 for rl-v3). Next: second GRPO round
   from rl-v3-q3-06b.
+- **`rl2-v3-q3-06b`** (second GRPO round from rl-v3; `eval/rl2-v3-q3-06b/report.txt`, in gazet-models with GGUF
+  q8_0/q4_k_m): plain lenient gold v1 52.9, **gold v2 65.0**, dev v1 81.3, dev new 74.4, dev v3 81.7. vs the old demo
+  model rl2-q3-06b-pub-lr1e5 (paired 95%): gold v2 +11.7 [+3.6, +19.7], dev v1 +3.6 [+0.9, +6.4], gold v1 -3.4
+  [-8.6, +2.1] (n.s.). Name column omitted 13/98 (rl-v3 21). GGUF q8_0 checked under llama.cpp: 20/40 gold v1 =
+  GPU answers, 4.9 s/query on the laptop. `demo/app.py` now defaults to it (on feat/data-v3, not merged).
+  Modal spend for all of this: see `modal billing summary` (~$27 after round 2).
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
   unsloth 2026.12.10 / vllm 0.33.0 / torch 2.14.0 / transformers 5.18.0 / trl 1.20.0). Probe 512 samples in 3 s;
   smoke run 3 steps in 2.2 min. Start models, data and the lake can come from the volume (`/runs`, `/runs/data`).
