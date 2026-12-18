@@ -22,6 +22,7 @@ from qgis.PyQt.QtWidgets import (
     QTableWidgetItem,
     QTabWidget,
     QTextBrowser,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -46,6 +47,22 @@ SQL_HELP = (
 )
 
 
+def result_warnings(res) -> str:
+    """Signs that a query ran but is probably wrong: no rows, or a number column that is all NaN or NULL."""
+    if not res.rows:
+        return "No rows: check the filter values in the SQL (names are often spelled differently in the data)."
+    bad = []
+    for i, (name, typ) in enumerate(res.columns):
+        if typ.startswith(("DOUBLE", "FLOAT", "DECIMAL", "BIGINT", "INTEGER", "HUGEINT")):
+            vals = [r[i] for r in res.rows]
+            if all(v is None or v != v for v in vals):  # v != v: NaN
+                bad.append(name)
+    if bad:
+        return (f"{', '.join(bad)} is empty or NaN in every row. On layers in a projected CRS, spheroid functions "
+                "(ST_Area_Spheroid, ST_Distance_Sphere) give NaN: use ST_Area / ST_Distance, which are in metres there.")
+    return ""
+
+
 class Dock(QDockWidget):
     log_line = pyqtSignal(str)
 
@@ -53,7 +70,7 @@ class Dock(QDockWidget):
         super().__init__("Gazet", parent)
         self.plugin = plugin
         self.setObjectName("GazetDock")
-        self.history: list[tuple[str, str]] = []  # (request, layer id)
+        self.history: list[tuple[str, object]] = []  # (request, layer id or ("select", layer id, previous ids))
         self.busy = False
         self.last_geo = None
         self.log_line.connect(self._append_log)
@@ -106,14 +123,27 @@ class Dock(QDockWidget):
         box.currentIndexChanged.connect(lambda _: self._mode_changed(self.tabs.currentIndex()))
         return box
 
+    def _help(self, lay, text: str) -> QLabel:
+        """A one-line summary with a toggle for the full text, so the decision panel keeps the room."""
+        short = text.split("<br>")[0].split(". ")[0] + "."
+        row = QHBoxLayout()
+        label = QLabel(short)
+        label.setWordWrap(True)
+        toggle = QToolButton()
+        toggle.setText("More")
+        toggle.setCheckable(True)
+        toggle.toggled.connect(lambda on: (label.setText(text if on else short), toggle.setText("Less" if on else "More")))
+        row.addWidget(label, 1)
+        row.addWidget(toggle, 0, Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(row)
+        return label
+
     def _geocode_tab(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
         self.geo_model = self._model_box("geocode")
         lay.addWidget(self.geo_model)
-        self.geo_help = QLabel(GEOCODE_HELP)
-        self.geo_help.setWordWrap(True)
-        lay.addWidget(self.geo_help)
+        self.geo_help = self._help(lay, GEOCODE_HELP)
         lay.addWidget(QLabel("Candidates (untick wrong ones, then “Run again with these”)"))
         self.cands = QTableWidget(0, 5)
         self.cands.setHorizontalHeaderLabels(["use", "name", "type", "country", "source"])
@@ -123,6 +153,14 @@ class Dock(QDockWidget):
         self.rerun.clicked.connect(lambda: self.run(reuse_candidates=True))
         self.rerun.setEnabled(False)
         lay.addWidget(self.rerun)
+        lay.addWidget(QLabel("Plan (edit the JSON and run it, e.g. to swap an id or change a distance)"))
+        self.plan_edit = QPlainTextEdit()
+        self.plan_edit.setMaximumHeight(90)
+        lay.addWidget(self.plan_edit)
+        self.run_plan = QPushButton("Run this plan")
+        self.run_plan.setEnabled(False)
+        self.run_plan.clicked.connect(lambda: self.run(reuse_candidates=True, own_plan=True))
+        lay.addWidget(self.run_plan)
         return w
 
     def _sql_tab(self) -> QWidget:
@@ -130,9 +168,7 @@ class Dock(QDockWidget):
         lay = QVBoxLayout(w)
         self.sql_model = self._model_box("sql")
         lay.addWidget(self.sql_model)
-        self.sql_help = QLabel(SQL_HELP)
-        self.sql_help.setWordWrap(True)
-        lay.addWidget(self.sql_help)
+        self.sql_help = self._help(lay, SQL_HELP)
         head = QHBoxLayout()
         head.addWidget(QLabel("Layers the model may use"))
         refresh = QPushButton("↻")
@@ -244,12 +280,12 @@ class Dock(QDockWidget):
         QgsMessageLog.logMessage("".join(traceback.format_exception(e)), "Gazet", Qgis.MessageLevel.Warning)
         self.status.setText("Failed: see the panel above (details in the Gazet log).")
 
-    def run(self, reuse_candidates: bool = False, own_sql: bool = False) -> None:
+    def run(self, reuse_candidates: bool = False, own_sql: bool = False, own_plan: bool = False) -> None:
         text = self.prompt.toPlainText().strip()
         if self.tabs.currentIndex() == 0:
             if not text:
                 return
-            self._run_geocode(text, reuse_candidates)
+            self._run_geocode(text, reuse_candidates, own_plan)
         else:
             if not text and not own_sql:
                 return
@@ -257,9 +293,17 @@ class Dock(QDockWidget):
 
     # geocoder
 
-    def _run_geocode(self, query: str, reuse: bool) -> None:
+    def _run_geocode(self, query: str, reuse: bool, own_plan: bool = False) -> None:
+        from .vendor.plan import parse_plan
+
         key = self.geo_model.currentData()
-        cands = None
+        cands = plan = None
+        if own_plan:
+            try:
+                plan = parse_plan(self.plan_edit.toPlainText())
+            except ValueError as e:
+                self.status.setText(f"Not a valid plan: {e}")
+                return
         if reuse and self.last_geo:
             cands = [c for i, c in enumerate(self.last_geo.candidates)
                      if self.cands.item(i, 0).checkState() == Qt.CheckState.Checked]
@@ -271,7 +315,8 @@ class Dock(QDockWidget):
 
         def fn():
             p = self.plugin
-            return p.geocoder().run(p.runtime.server(key), query, candidates=cands)
+            server = None if plan is not None else p.runtime.server(key)  # an edited plan needs no model
+            return p.geocoder().run(server, query, candidates=cands, plan=plan)
 
         self._start(f"Gazet: {query}", fn, lambda r: self._geocode_done(r))
 
@@ -283,8 +328,9 @@ class Dock(QDockWidget):
         s = []
         if r.places:
             s.append(f"<p><b>Places</b> ({t.get('places', 0):.1f} s): {html.escape(', '.join(r.places))}</p>")
-        s.append(f"<p><b>Plan</b> ({t.get('plan', 0):.1f} s, constrained to the plan language and these candidates):"
-                 f"<pre>{html.escape(json.dumps(r.plan, indent=1))}</pre></p>")
+        how = (f"{t['plan']:.1f} s, constrained to the plan language and these candidates" if "plan" in t
+               else "edited by you, no model call")
+        s.append(f"<p><b>Plan</b> ({how}):<pre>{html.escape(json.dumps(r.plan, indent=1))}</pre></p>")
         s.append(f"<details><summary>SQL</summary><pre>{html.escape(r.sql)}</pre></details>")
         s.append(f"<p>Geometry {t.get('geometry', 0):.1f} s, SQL {t.get('sql', 0):.1f} s. {html.escape('; '.join(r.log))}</p>")
         self.steps.setHtml("".join(s))
@@ -301,6 +347,8 @@ class Dock(QDockWidget):
                 self.cands.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.cands.resizeColumnsToContents()
         self.rerun.setEnabled(True)
+        self.plan_edit.setPlainText(json.dumps(r.plan))
+        self.run_plan.setEnabled(True)
         if not r.rows:
             self.status.setText("The plan returned no geometry.")
             return
@@ -308,7 +356,7 @@ class Dock(QDockWidget):
         layer = result_layer(r.query[:60], cols, r.rows, "geometry", "EPSG:4326")
         layer.setAttribution("© Overture Maps Foundation (ODbL), Natural Earth")
         add_layer(layer)
-        self._remember(r.query, layer)
+        self._remember(r.query + ("" if "plan" in t else " (edited plan)"), layer)
         self.plugin.iface.mapCanvas().setExtent(
             self.plugin.iface.mapCanvas().mapSettings().layerExtentToOutputExtent(layer, layer.extent()))
         self.plugin.iface.mapCanvas().refresh()
@@ -375,10 +423,14 @@ class Dock(QDockWidget):
         self.sql_edit.setPlainText(res.sql)
         if select_in:
             layer = QgsProject.instance().mapLayer(select_in)
+            before = layer.selectedFeatureIds()
             layer.selectByIds(fids)
-            self.history.append((question, ""))
+            self.history.append((question, ("select", layer.id(), before)))
             self.hist.insertItem(0, f"{question}  →  selected {len(fids)} in {layer.name()}")
             self.status.setText(f"Selected {len(fids)} features in “{layer.name()}”.")
+            return
+        if not res.rows:  # nothing to add; the warning above says what to check
+            self.status.setText(result_warnings(res))
             return
         crs = res.crs
         if res.geom_col and not crs:
@@ -387,8 +439,12 @@ class Dock(QDockWidget):
         add_layer(layer)
         self._remember(question, layer)
         more = " (first 100,000 rows)" if res.truncated else ""
+        warn = result_warnings(res)
+        if warn:
+            self.steps.append(f"<p style='color:#a60'><b>Check this:</b> {html.escape(warn)}</p>")
+            more += " " + warn
         kind = "features" if res.geom_col else "rows, no geometry: open the attribute table"
-        self.status.setText(f"Added “{layer.name()}” ({len(res.rows)} {kind}){more}.")
+        self.status.setText(f"Added “{layer.name()}” ({len(res.rows)} {kind}).{more}")
 
     # history / undo
 
@@ -399,8 +455,13 @@ class Dock(QDockWidget):
     def undo_last(self) -> None:
         if not self.history:
             return
-        request, layer_id = self.history.pop()
-        if layer_id and QgsProject.instance().mapLayer(layer_id):
-            QgsProject.instance().removeMapLayer(layer_id)
+        request, what = self.history.pop()
+        if isinstance(what, tuple):  # a selection: put the previous one back
+            _, layer_id, before = what
+            layer = QgsProject.instance().mapLayer(layer_id)
+            if layer:
+                layer.selectByIds(before)
+        elif what and QgsProject.instance().mapLayer(what):
+            QgsProject.instance().removeMapLayer(what)
         self.hist.takeItem(0)
         self.status.setText(f"Undid “{request}”.")

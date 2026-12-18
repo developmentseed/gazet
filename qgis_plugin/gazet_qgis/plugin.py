@@ -91,8 +91,14 @@ class GazetPlugin:
         self.dock.visibilityChanged.connect(self.action.setChecked)
         self.iface.addPluginToMenu("Gazet", self.action)
         self.iface.addToolBarIcon(self.action)
+        from .processing_provider import Provider
+
+        self.provider = Provider(self)
+        QgsApplication.processingRegistry().addProvider(self.provider)
 
     def unload(self):
+        if getattr(self, "provider", None):
+            QgsApplication.processingRegistry().removeProvider(self.provider)
         if self._runtime:
             self._runtime.stop()
         self.iface.removePluginMenu("Gazet", self.action)

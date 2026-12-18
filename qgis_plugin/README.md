@@ -38,7 +38,7 @@ own binary.
 
 Tests: `scripts/make_testdata.py` (four lake tables as GeoPackages), `scripts/sql_spike.py` (headless QGIS: layers to
 model to layer and selection), `scripts/ui_spike.py` (the dock offscreen with a mock iface, one request per mode, undo,
-unload; writes screenshots).
+unload; writes screenshots), `scripts/features_spike.py` (plan editing, selection undo, warnings, Processing).
 
 | Check | Result |
 |---|---|
@@ -58,12 +58,25 @@ Found and fixed during the spike:
 - Temp tables are per connection in DuckDB, so cursors did not see them: plain tables.
 - Do not put the plugin data in `/tmp` (RAM-backed on many machines): it lives in the QGIS profile.
 
+Added after the first spike (`scripts/features_spike.py`):
+
+| Check | Result |
+|---|---|
+| Plan editing | the model's Odisha plan replaced by hand with `{"buffer": {"ids": [<Odisha>]}, "m": 10000}`: right shape in 5.9 s, no model call |
+| Selection undo | restores the selection from before the request |
+| Result warnings | all-NaN number columns (spheroid functions on a projected layer) and empty results get a "Check this" note; empty results add no layer |
+| Processing | `gazet:geocodeaoi` ("the part of Ecuador in the Amazon basin": 1 feature, 15 s) and `gazet:texttosql` (Rhine countries as polygons, 14 s; the model found 2 of the 6, a model or data miss) |
+| Help text | one line per mode with a "More" toggle |
+
+Processing use, from the Python console or a script:
+
+```python
+processing.run("gazet:geocodeaoi", {"QUERY": "10 km buffer around Odisha", "OUTPUT": "memory:"})
+processing.run("gazet:texttosql", {"LAYERS": [layer], "QUESTION": "...", "OUTPUT": "memory:"})  # SQL_IN runs given SQL
+```
+
 ## Next
 
-- UI: collapse the help text so the decision panel gets the room; plan editing (the Odisha case needs a plan fix,
-  not a candidate fix); flag all-NaN or empty results; undo for selections (restore the previous selection).
-- Processing provider ("Gazet: Geocode AOI", "Gazet: Text to SQL") so the model builder, batch mode and a later
-  orchestrator can call the same functions.
 - Cache layer exports per layer (now: re-exported when the feature count, extent, filter or edit state changes).
 - Test on macOS (Gatekeeper quarantine is cleared after the llama.cpp download, untested) and on x86_64.
 - The place index is tied to Overture 2026-11-18.0; read the release from a manifest on the Hub instead.
