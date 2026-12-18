@@ -5,6 +5,7 @@ any change to the package list (vLLM pins its own torch, so this image does not 
 
     modal run finetune/modal_grpo.py::probe
     modal run --detach finetune/modal_grpo.py --args "--run-name NAME --init-run SFT_RUN ... --no-upload"
+    modal run finetune/modal_grpo.py::sample --run-name RUN        # pass@8 samples for passk.py
 """
 import os
 import shlex
@@ -60,3 +61,35 @@ def train(argv: list[str]):
 @app.local_entrypoint()
 def main(args: str):
     train.remote(shlex.split(args))
+
+
+@app.function(image=image, gpu=GPU, volumes={"/runs": runs}, secrets=[modal.Secret.from_name("huggingface")], timeout=3600)
+def sample(run_name: str, n: int = 8, data: str = "chatml/v3_pub", files: str = "gold_plain,gold2_plain,devnew_plain",
+           repo: str = "developmentseed/gazet-models"):
+    """n vLLM samples per test prompt (temperature 0.8, top-p 0.95, as finetune/sample_hf_jobs.py) for passk.py:
+    <run>/samples/<file>.jsonl {"id", "texts"}, uploaded to the model repo. The model comes from the volume or the repo."""
+    import json
+    import pathlib
+    from huggingface_hub import HfApi, snapshot_download
+    from unsloth import FastLanguageModel  # its vLLM setup works in this image; plain vllm.LLM wants nvcc
+    from vllm import SamplingParams
+    from finetune import train_grpo_hf_jobs as t
+    merged = pathlib.Path(f"/runs/{run_name}/merged")
+    if not (merged / "config.json").exists():
+        merged = pathlib.Path(snapshot_download(repo, allow_patterns=[f"{run_name}/merged/*"])) / run_name / "merged"
+    model, tok = FastLanguageModel.from_pretrained(str(merged), max_seq_length=3584, load_in_4bit=False,
+                                                   fast_inference=True, gpu_memory_utilization=0.8)
+    tok = getattr(tok, "tokenizer", tok)
+    out = pathlib.Path(f"/runs/{run_name}/samples")
+    out.mkdir(parents=True, exist_ok=True)
+    for f in files.split(","):
+        rows = t.load_jsonl(f"/runs/data/{data}/eval/{f}.jsonl")
+        res = model.fast_generate([t.prompt_text(tok, r["messages"]) for r in rows],
+                                  sampling_params=SamplingParams(n=n, temperature=0.8, top_p=0.95, max_tokens=512))
+        (out / f"{f}.jsonl").write_text("".join(json.dumps({"id": r["id"], "texts": [c.text for c in o.outputs]}, ensure_ascii=False) + "\n"
+                                                for r, o in zip(rows, res)))
+        print(f"{f}: {len(rows)} prompts x {n}")
+    runs.commit()
+    HfApi().upload_folder(repo_id=repo, folder_path=str(out), path_in_repo=f"{run_name}/samples",
+                          commit_message=f"pass@{n} samples for {run_name}")
+    print(f"uploaded {repo}/{run_name}/samples")

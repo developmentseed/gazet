@@ -143,6 +143,14 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   [-8.6, +2.1] (n.s.). Name column omitted 13/98 (rl-v3 21). GGUF q8_0 checked under llama.cpp: 20/40 gold v1 =
   GPU answers, 4.9 s/query on the laptop. `demo/app.py` now defaults to it (on feat/data-v3, not merged).
   Modal spend for all of this: see `modal billing summary` (~$27 after round 2).
+- Demo retry (2026-12-18): `demo/app.py` sends a failed query back with `student.repair_prompt` (prompt + failed query +
+  DuckDB error, first line as in `harness.exec_one`), up to `REPAIR_TRIES` (default 2: repair pairs fix one error
+  each). Not retried: the read-only guard and timeouts. Tested with a query holding two mistakes (wrong table name +
+  ST_DistanceSphere): both fixed, under 1 s each, 5 rows.
+- PR #21 (feat/data-v3 -> main) opened 2026-12-18, not merged. The Overture 2026-11-18.0 switch was already merged as
+  PR #20 on 2026-12-16.
+- `modal_grpo.py::sample`: pass@8 samples via Unsloth's vLLM (plain `vllm.LLM` needs nvcc, missing in the image),
+  uploaded to `<run>/samples/` for `passk.py`.
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
   unsloth 2026.12.10 / vllm 0.33.0 / torch 2.14.0 / transformers 5.18.0 / trl 1.20.0). Probe 512 samples in 3 s;
   smoke run 3 steps in 2.2 min. Start models, data and the lake can come from the volume (`/runs`, `/runs/data`).
