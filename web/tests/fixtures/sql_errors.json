@@ -1,0 +1,86 @@
+[
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT nme FROM countries",
+  "error": "BinderException: Binder Error: Referenced column \"nme\" not found in FROM clause!"
+ },
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT name FROM countrie",
+  "error": "CatalogException: Catalog Error: Table with name countrie does not exist!"
+ },
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT name FORM countries",
+  "error": "ParserException: Parser Error: syntax error at or near \"countries\""
+ },
+ {
+  "tables": [
+   "airports"
+  ],
+  "sql": "SELECT ST_DistanceSphere(a.geometry, b.geometry) FROM airports a, airports b LIMIT 1",
+  "error": "CatalogException: Catalog Error: Scalar Function with name st_distancesphere does not exist!"
+ },
+ {
+  "tables": [
+   "airports"
+  ],
+  "sql": "SELECT ST_Transform(geometry, 4326, 3857) FROM airports LIMIT 1",
+  "error": "BinderException: Binder Error: No function matches the given name and argument types 'ST_Transform(GEOMETRY('EPSG:4326'), INTEGER_LITERAL, INTEGER_LITERAL)'. You might need to add explicit type casts."
+ },
+ {
+  "tables": [
+   "airports"
+  ],
+  "sql": "SELECT ST_Distance_Spheroid(geometry, ST_Point(0, 0)) FROM airports LIMIT 1",
+  "error": "BinderException: Binder Error: No function matches the given name and argument types 'ST_Distance_Spheroid(GEOMETRY('EPSG:4326'), GEOMETRY)'. You might need to add explicit type casts."
+ },
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT list_transform([1, 2], x -> x + 1)",
+  "error": "BinderException: Binder Error: Deprecated lambda arrow (->) detected. Please transition to the new lambda syntax, i.e.., lambda x, i: x + i, before DuckDB's next release."
+ },
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT name FROM countries WHERE continent = \"Africa\"",
+  "error": "BinderException: Binder Error: Referenced column \"Africa\" not found in FROM clause!"
+ },
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT continent, name, count(*) FROM countries GROUP BY continent",
+  "error": "BinderException: Binder Error: column \"name\" must appear in the GROUP BY clause or must be part of an aggregate function."
+ },
+ {
+  "tables": [
+   "us_counties"
+  ],
+  "sql": "SELECT ST_Area_Spheroid(geom) FROM us_counties LIMIT 1",
+  "error": null
+ },
+ {
+  "tables": [
+   "sg_parks"
+  ],
+  "sql": "SELECT ST_Intersects(geometry, ST_GeomFromText('POINT(1 2)', 4326)) FROM sg_parks",
+  "error": "BinderException: Binder Error: No function matches the given name and argument types 'ST_GeomFromText(STRING_LITERAL, INTEGER_LITERAL)'. You might need to add explicit type casts."
+ },
+ {
+  "tables": [
+   "countries"
+  ],
+  "sql": "SELECT ST_Buffer(geometry::GEOGRAPHY, 10) FROM countries LIMIT 1",
+  "error": "CatalogException: Catalog Error: Type with name GEOGRAPHY does not exist!"
+ }
+]

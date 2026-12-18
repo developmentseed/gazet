@@ -1,11 +1,8 @@
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-// MapLibre looks for its worker next to the bundle, which Vite's build does not emit; hand it the bundled file.
-import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import './style.css';
 import { Db } from './db.ts';
 import type { Candidate } from './format.ts';
 import { Llm } from './llm.ts';
+import { mapReady, showLayers, showResult } from './map.ts';
 import { type Event, search } from './pipeline.ts';
 
 const MODEL_URL = import.meta.env.VITE_MODEL_URL ?? './models/gazet-plan-v5-smol135-q8_0.gguf';
@@ -29,35 +26,6 @@ const input = $<HTMLInputElement>('query');
 const button = $<HTMLButtonElement>('go');
 const steps = $('steps');
 const status = $('status');
-
-maplibregl.setWorkerUrl(maplibreWorker);
-const map = new maplibregl.Map({
-  container: 'map',
-  style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
-  center: [0, 20],
-  zoom: 1.5,
-});
-const mapReady = new Promise<void>((resolve) => map.on('load', () => resolve()));
-mapReady.then(() => {
-  map.addSource('result', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'result-fill', type: 'fill', source: 'result', paint: { 'fill-color': '#2f7d6d', 'fill-opacity': 0.35 } });
-  map.addLayer({ id: 'result-line', type: 'line', source: 'result', paint: { 'line-color': '#1d5247', 'line-width': 1.5 } });
-  map.on('click', 'result-fill', (e: maplibregl.MapLayerMouseEvent) => {
-    const p = e.features?.[0]?.properties;
-    if (p) new maplibregl.Popup().setLngLat(e.lngLat).setText(`${p.name ?? 'result'} ${p.subtype ? `(${p.subtype})` : ''}`).addTo(map);
-  });
-});
-
-function showResult(fc: GeoJSON.FeatureCollection) {
-  (map.getSource('result') as maplibregl.GeoJSONSource).setData(fc);
-  const b = new maplibregl.LngLatBounds();
-  const visit = (c: any): void => (typeof c[0] === 'number' ? void b.extend(c as [number, number]) : c.forEach(visit));
-  for (const f of fc.features) {
-    const g = f.geometry as any;
-    (g.type === 'GeometryCollection' ? g.geometries : [g]).forEach((x: any) => visit(x.coordinates));
-  }
-  if (!b.isEmpty()) map.fitBounds(b, { padding: 40, maxZoom: 10, duration: 800 });
-}
 
 function step(title: string, body: HTMLElement | string, meta = ''): void {
   const el = document.createElement('details');
@@ -242,6 +210,35 @@ function start() {
 }
 
 start();
+
+// Tabs: Places (default) and SQL. The SQL tab's code, model and DuckDB build load on first use.
+const SUBTITLES = {
+  places: $('subtitle').textContent ?? '',
+  sql: 'Text to SQL. A 0.6B model writes DuckDB spatial SQL for your question about public tables; DuckDB runs it on this page.',
+};
+let sqlTab: Promise<typeof import('./sqltab.ts')> | null = null;
+
+function selectTab(tab: 'places' | 'sql'): void {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#tabs [role=tab]')) {
+    b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  }
+  $('places-pane').hidden = tab !== 'places';
+  $('sql-pane').hidden = tab !== 'sql';
+  $('subtitle').textContent = SUBTITLES[tab];
+  document.body.dataset.tab = tab;
+  mapReady.then(() => showLayers(tab === 'sql' ? 'sql' : 'result'));
+  if (tab === 'sql') {
+    sqlTab ??= import('./sqltab.ts');
+    sqlTab.then((m) => m.activate({ isConstrainedDevice })).catch((e) => {
+      $('sql-status').textContent = `Could not start the SQL tab: ${(e as Error).message}`;
+      console.error(e);
+    });
+  }
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>('#tabs [role=tab]')) {
+  b.addEventListener('click', () => selectTab(b.dataset.tab as 'places' | 'sql'));
+}
+if (new URLSearchParams(location.search).get('tab') === 'sql') selectTab('sql');
 
 // For scripted runs (tests/e2e.mjs).
 Object.assign(window, {
