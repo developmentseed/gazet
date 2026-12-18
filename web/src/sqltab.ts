@@ -1,6 +1,6 @@
 /**
  * The "SQL (experimental)" tab: question + lake tables -> DuckDB spatial SQL from the fine-tuned model -> result table
- * and map. The browser port of dataset/generative/demo/app.py (feat/data-v3), without value hints and uploads.
+ * and map. The browser port of dataset/generative/demo/app.py, without value hints and uploads.
  *
  * Nothing of the model is downloaded until the user confirms the dialog; a cached model loads without asking.
  */

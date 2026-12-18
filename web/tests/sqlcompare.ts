@@ -1,4 +1,4 @@
-// Result comparison for the SQL tab tests, after consistency.compare_results (dataset/generative, feat/data-v3):
+// Result comparison for the SQL tab tests, after consistency.compare_results (dataset/generative):
 // numbers to 3 significant figures, rows and columns unordered; "lenient" = same row count and every reference column
 // (2 significant figures) found among the predicted columns. Values are compared as text (the queries are wrapped to
 // cast every column to VARCHAR), with each number inside the text rounded, so Python and the browser compare alike.

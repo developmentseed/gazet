@@ -1,6 +1,5 @@
 /**
- * Prompt format of the text-to-SQL model (rl2-v3-q3-06b), a port of dataset/generative/student.py (branch
- * feat/data-v3) and of the Qwen3 chat template as rendered in training (finetune/train_hf_jobs_qwen35.py `prompt_text`).
+ * Prompt format of the text-to-SQL model (rl2-v3-q3-06b), a port of dataset/generative/student.py and of the Qwen3 chat template as rendered in training (finetune/train_hf_jobs_qwen35.py `prompt_text`).
  * tests/sqlprompt.test.mjs checks every string here against Python (fixtures from scripts/make_sql_fixtures.py).
  *
  * No imports, so node can test it directly.

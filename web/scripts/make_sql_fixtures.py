@@ -2,7 +2,7 @@
 tests/fixtures/sql_check.json: 40 questions (20 dev v3, 20 gold v1; seed 0) with the reference SQL and the GPU answers
 of rl2-v3-q3-06b (gazet-models predictions, plain prompts), for tests/e2e.mjs sql.
 
-Uses dataset/generative/student.py (branch feat/data-v3) for the user and repair prompts, the real Qwen3 tokenizer
+Uses dataset/generative/student.py for the user and repair prompts, the real Qwen3 tokenizer
 chat template (cut at the answer, as `prompt_text` in finetune/train_hf_jobs_qwen35.py does) for the full text, and
 schema_cards.json from developmentseed/gazet-sql-data (what the page loads). Each user prompt is also checked against
 the evaluation prompts the model was scored on (chatml/v3_pub/eval/*_plain.jsonl).
@@ -10,7 +10,7 @@ the evaluation prompts the model was scored on (chatml/v3_pub/eval/*_plain.jsonl
     uv run --no-project --with transformers --with jinja2 --with huggingface_hub \
         python web/scripts/make_sql_fixtures.py [GEN_DIR]
 
-GEN_DIR: a dataset/generative checkout of feat/data-v3 (default: this repo's).
+GEN_DIR: a dataset/generative directory (default: this repo's).
 """
 
 import json

@@ -1,5 +1,5 @@
 /**
- * Question -> SQL -> result, with the repair retry of demo/app.py (feat/data-v3): when DuckDB rejects the query, the
+ * Question -> SQL -> result, with the repair retry of demo/app.py: when DuckDB rejects the query, the
  * failed query and DuckDB's error (first line, as in training) go back to the model as one new user turn
  * (student.repair_prompt), up to REPAIR_TRIES times. The read-only guard and timeouts are not retried.
  */

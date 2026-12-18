@@ -11,7 +11,7 @@ the harness.exec_one shape, which the page must reproduce for the repair retry (
 
     dataset/generative/.venv/bin/python web/scripts/sql_compat.py [GEN_DIR] [--errors]
 
-GEN_DIR is a dataset/generative checkout of branch feat/data-v3 with lake/ built (default: this repo's).
+GEN_DIR: a dataset/generative directory with lake/ built (default: this repo's).
 """
 
 import json

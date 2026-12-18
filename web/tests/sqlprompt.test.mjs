@@ -1,5 +1,5 @@
 // The SQL tab's prompts must be byte-identical to what rl2-v3-q3-06b saw in training and evaluation.
-// Fixture: scripts/make_sql_fixtures.py (student.py on feat/data-v3, the Qwen3 tokenizer's chat template).
+// Fixture: scripts/make_sql_fixtures.py (student.py, the Qwen3 tokenizer's chat template).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

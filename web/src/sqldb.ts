@@ -1,6 +1,5 @@
 /**
- * DuckDB-WASM for the SQL tab: lake tables from the Hub, set up as harness.con() (dataset/generative, branch
- * feat/data-v3) does in Python, so the model's SQL meets the same views it was trained and evaluated on.
+ * DuckDB-WASM for the SQL tab: lake tables from the Hub, set up as harness.con() (dataset/generative) does in Python, so the model's SQL meets the same views it was trained and evaluated on.
  *
  * - one view per table; lon/lat geometry columns cast to GEOMETRY('EPSG:4326'), projected ones keep their CRS;
  * - SET geometry_always_xy = true (DuckDB 2.0: lon/lat order for the spheroid functions).
