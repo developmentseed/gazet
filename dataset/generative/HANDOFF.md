@@ -178,6 +178,21 @@ environment `credentials-enabled` has both and reaches HF and Overture S3, but b
 DuckDB cannot load `spatial` / `httpfs` there until that host is allowed. `web/public/models/*.gguf` are dangling
 symlinks on the laptop; run the web e2e tests with `VITE_MODEL_URL` pointing at the Hub.
 
+## Browser SQL tab (2026-12-18, branch `feat/browser-sql-tab`, not merged, no PR)
+
+`web/` got a second tab, "SQL (experimental)": `rl2-v3-q3-06b` q4_k_m (397 MB) in wllama plus DuckDB-WASM on the
+public lake tables, with demo/app.py's repair retry. Details and numbers in `web/README.md` ("SQL tab").
+- DuckDB: the tab loads its own DuckDB-WASM **1.33.1-dev136.0 = DuckDB 2.0.1** (npm alias `duckdb-wasm-v2`); Places
+  stays on 1.32.0 (1.4.3). Reference SQL vs Python 2.0.0, same result: 1.32.0 305/346, 1.33.1-dev57.0 (1.5.4)
+  344/346, dev136 345/346. DuckDB-WASM 2.0 cannot read GeoParquet columns without `crs` (`stoi: no conversion`),
+  so the page reads WKB and labels the CRS from the `geo` metadata, matching `harness.con()`.
+- Prompts are byte-identical to training (unit test against `student.py` and the Qwen3 tokenizer template; all 40
+  e2e prompts equal `chatml/v3_pub/eval/*_plain.jsonl`). q4_k_m in the browser: 24/40 execution match vs 26/40 for
+  the GPU answers on the same ids (20 dev v3 + 20 gold v1); 21 s median per answer on the laptop (CPU, 4 threads).
+- Model downloads only after a confirmation dialog; cached in OPFS afterwards. Memory: renderer ~2.3 GB with both
+  tabs' models loaded, up to 3.9 GB after 20 tables.
+- If `student.py` prompts change, update `web/src/sqlprompt.ts` and rerun `web/scripts/make_sql_fixtures.py`.
+
 ## Gold set: how it was built (done 2026-10-29)
 
 `harness.py prompts` (eval split) -> `or_generate.py` -> `collect.py` -> `harness.py validate` ->
