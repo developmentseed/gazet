@@ -6,8 +6,10 @@ wrapped query on each DuckDB-WASM build and compares (3 significant figures, row
 consistency.compare_results does).
 
 Queries: all of dev/dev_v3.jsonl, 60 of gold/gold_v1.jsonl and 40 of gold/gold_v2.jsonl (seed 0).
+Also writes tests/fixtures/sql_errors.json: broken queries (the mistakes repair.py trains on) with Python's error in
+the harness.exec_one shape, which the page must reproduce for the repair retry (`--errors`: only this part).
 
-    dataset/generative/.venv/bin/python web/scripts/sql_compat.py [GEN_DIR]
+    dataset/generative/.venv/bin/python web/scripts/sql_compat.py [GEN_DIR] [--errors]
 
 GEN_DIR is a dataset/generative checkout of branch feat/data-v3 with lake/ built (default: this repo's).
 """
@@ -20,7 +22,8 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-GEN = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "dataset/generative"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+GEN = Path(ARGS[0]) if ARGS else REPO / "dataset/generative"
 OUT = REPO / "web/tests/fixtures/sql_compat.json"
 LIMIT, RSS_MB, SECONDS = 2000, 1500, 120
 
@@ -56,8 +59,47 @@ def rss_mb(pid):
     return 0
 
 
+# The kinds of mistakes repair.py corrupts queries with, each on a lake table.
+ERROR_PROBES = [
+    ("countries", "SELECT nme FROM countries"),
+    ("countries", "SELECT name FROM countrie"),
+    ("countries", "SELECT name FORM countries"),
+    ("airports", "SELECT ST_DistanceSphere(a.geometry, b.geometry) FROM airports a, airports b LIMIT 1"),
+    ("airports", "SELECT ST_Transform(geometry, 4326, 3857) FROM airports LIMIT 1"),
+    ("airports", "SELECT ST_Distance_Spheroid(geometry, ST_Point(0, 0)) FROM airports LIMIT 1"),
+    ("countries", "SELECT list_transform([1, 2], x -> x + 1)"),
+    ("countries", 'SELECT name FROM countries WHERE continent = "Africa"'),
+    ("countries", "SELECT continent, name, count(*) FROM countries GROUP BY continent"),
+    ("us_counties", "SELECT ST_Area_Spheroid(geom) FROM us_counties LIMIT 1"),
+    ("sg_parks", "SELECT ST_Intersects(geometry, ST_GeomFromText('POINT(1 2)', 4326)) FROM sg_parks"),
+    ("countries", "SELECT ST_Buffer(geometry::GEOGRAPHY, 10) FROM countries LIMIT 1"),
+]
+
+
+def errors():
+    sys.path.insert(0, str(GEN))
+    import harness
+
+    c = harness.con()
+    out = []
+    for table, sql in ERROR_PROBES:
+        try:
+            c.execute(sql).fetchall()
+            err = None
+        except Exception as e:
+            err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
+        out.append(dict(tables=[table], sql=sql, error=err))
+        print(err)
+    path = REPO / "web/tests/fixtures/sql_errors.json"
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+
+
 def main():
     import duckdb
+
+    errors()
+    if "--errors" in sys.argv:
+        return
 
     pairs = [dict(r, set="dev_v3") for r in map(json.loads, (GEN / "dev/dev_v3.jsonl").open())]
     for name, n in (("gold_v1", 60), ("gold_v2", 40)):

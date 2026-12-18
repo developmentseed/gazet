@@ -8,6 +8,7 @@
       // (fixtures/sql_compat.json from scripts/sql_compat.py). tests/e2e.mjs sqlcompat reads window.result.
       import { BUILDS } from './sql-builds.ts';
       import { SqlDb } from '../src/sqldb.ts';
+      import { repairError } from '../src/sqlprompt.ts';
       import { compareRows, wrapVarchar } from './sqlcompare.ts';
 
       const qp = new URLSearchParams(location.search);
@@ -32,7 +33,14 @@
         results.push(r);
         out.textContent = `${results.length}/${fx.pairs.length}`;
       }
-      window.result = { version: db.version, crsTypes: db.crsTypes, results };
+      // Broken queries: the error text the repair retry sends must have Python's shape (fixtures/sql_errors.json).
+      const errors = [];
+      for (const p of await (await fetch('./fixtures/sql_errors.json')).json()) {
+        let got = null;
+        try { await db.ensureTables(p.tables); await db.query(p.sql); } catch (e) { got = repairError(String(e.message ?? e)); }
+        errors.push({ sql: p.sql, python: p.error, wasm: got, same: got === p.error });
+      }
+      window.result = { version: db.version, crsTypes: db.crsTypes, results, errors };
       out.textContent = JSON.stringify(window.result, null, 1);
     </script>
   </body>

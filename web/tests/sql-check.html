@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>SQL model check</title></head>
+  <body>
+    <pre id="out">loading…</pre>
+    <script type="module">
+      // 40 questions (fixtures/sql_check.json: 20 dev v3, 20 gold v1, plain prompts) through the in-page q4_k_m model and
+      // the SQL tab's DuckDB build, with the repair retry. Execution match against the reference SQL, run in-page too;
+      // the GPU answers of the same model (gazet-models predictions) are run the same way. tests/e2e.mjs sql reads window.result.
+      import { SQL_DUCKDB } from '../src/sqlbuild.ts';
+      import { SqlDb } from '../src/sqldb.ts';
+      import { SqlModel } from '../src/sqlmodel.ts';
+      import { extractSql, sqlUserPrompt } from '../src/sqlprompt.ts';
+      import { answer } from '../src/sqlrun.ts';
+      import { compareRows, wrapVarchar } from './sqlcompare.ts';
+
+      const qp = new URLSearchParams(location.search);
+      const out = document.getElementById('out');
+      const data = qp.get('data') ?? 'https://huggingface.co/datasets/developmentseed/gazet-sql-data/resolve/main/';
+      const modelUrl = qp.get('model') ?? 'https://huggingface.co/developmentseed/gazet-models/resolve/main/rl2-v3-q3-06b/gguf/gazet-rl2-v3-q3-06b-q4_k_m.gguf';
+      const items = (await (await fetch('./fixtures/sql_check.json')).json()).slice(0, Number(qp.get('n') ?? 1e9));
+      const cards = (await (await fetch(new URL('schema_cards.json', data))).json()).cards;
+      const db = await SqlDb.open(SQL_DUCKDB, new URL('lake/', data).href);
+      const t0 = performance.now();
+      let bytes = 0;
+      const model = await SqlModel.load(modelUrl, (loaded, total) => { bytes = total; out.textContent = `model ${(loaded / 1e6).toFixed(0)}/${(total / 1e6).toFixed(0)} MB`; }, JSON.parse(qp.get('params') ?? '{}'));
+      const loadSeconds = (performance.now() - t0) / 1000;
+
+      const rowsOf = async (sql) => {
+        try { const r = await db.query(wrapVarchar(sql)); return { rows: r.rows.slice(0, 2000), ncols: r.columns.length }; }
+        catch (e) { return { error: String(e.message ?? e).split('\n')[0].slice(0, 160) }; }
+      };
+      const match = (ref, got) => (ref.error || got.error ? { exact: false, lenient: false } : compareRows(ref.rows, got.rows, ref.ncols, got.ncols));
+
+      const results = [];
+      for (const it of items) {
+        await db.ensureTables(it.tables);
+        const samePrompt = sqlUserPrompt(cards, it.tables, it.question) === it.user;
+        const run = await answer(model, db, cards, it.tables, it.question);
+        const ref = await rowsOf(it.sql);
+        const final = await rowsOf(run.sql);
+        const first = run.attempts.length > 1 ? await rowsOf(run.attempts[0].sql) : final;
+        const gpuSql = extractSql(it.gpu);
+        const gpu = await rowsOf(gpuSql);
+        results.push({
+          id: it.id, set: it.set, samePrompt, refError: ref.error,
+          attempts: run.attempts.map((a) => ({ sql: a.sql, error: a.error, seconds: a.modelSeconds, promptTokens: a.promptTokens, outputTokens: a.outputTokens })),
+          sql: run.sql, gpuSql, sameText: run.attempts[0].sql === gpuSql,
+          final: match(ref, final), first: match(ref, first), gpu: match(ref, gpu), finalError: final.error, gpuError: gpu.error,
+          seconds: run.attempts.reduce((s, a) => s + a.modelSeconds, 0),
+        });
+        out.textContent = `${results.length}/${items.length}`;
+      }
+      window.result = { loadSeconds, bytes, threads: model.threads(), isolated: crossOriginIsolated, duckdb: db.version, results };
+      out.textContent = JSON.stringify(window.result, null, 1);
+    </script>
+  </body>
+</html>

@@ -40,8 +40,8 @@ export const QUERY_SECONDS = 60;
 export class SqlDb {
   private db: any;
   private conn: any;
-  /** Raw Parquet bytes per loaded table, kept for restarts. */
-  private files = new Map<string, Uint8Array>();
+  /** Tables loaded so far, set up again after a restart (re-fetched, normally from the HTTP cache). */
+  private loaded: string[] = [];
   private views = new Set<string>();
   version = '';
   /** False on DuckDB < 1.5 (no CRS-typed GEOMETRY, no geometry_always_xy): plain views of the files. */
@@ -72,7 +72,9 @@ export class SqlDb {
       this.crsTypes = false;
     }
     this.views.clear();
-    for (const [t, buf] of this.files) await this.createView(t, buf);
+    const again = this.loaded;
+    this.loaded = [];
+    await this.ensureTables(again);
   }
 
   /** After running out of memory or a timeout the WebAssembly instance cannot be reused; start a fresh one. */
@@ -97,15 +99,15 @@ export class SqlDb {
       log(`loading table ${t}`);
       const res = await fetch(new URL(`${t}.parquet`, this.lakeUrl));
       if (!res.ok) throw new Error(`could not load ${t}: HTTP ${res.status}`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      this.files.set(t, buf);
-      await this.createView(t, buf);
+      // The buffer moves to DuckDB's worker; the page keeps no copy.
+      await this.createView(t, new Uint8Array(await res.arrayBuffer()));
+      this.loaded.push(t);
     }
   }
 
   private async createView(t: string, buf: Uint8Array): Promise<void> {
     const file = `${t}.parquet`;
-    await this.db.registerFileBuffer(file, buf.slice());
+    await this.db.registerFileBuffer(file, buf);
     let star = '*';
     if (this.crsTypes) {
       const geo = await this.geoMetadata(file);

@@ -15,10 +15,16 @@
         <img src="./gazet-logo.svg" alt="" width="32" height="32" />
         <div>
           <h1>Gazet in the browser</h1>
-          <p class="sub">Natural-language geocoding. A 135M model and DuckDB run on this page; geometry comes from Overture's S3 bucket.</p>
+          <p class="sub" id="subtitle">Natural-language geocoding. A 135M model and DuckDB run on this page; geometry comes from Overture's S3 bucket.</p>
         </div>
       </header>
 
+      <nav id="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="places" aria-selected="true" aria-controls="places-pane">Places</button>
+        <button type="button" role="tab" data-tab="sql" aria-selected="false" aria-controls="sql-pane">SQL (experimental)</button>
+      </nav>
+
+      <section id="places-pane" class="pane" role="tabpanel">
       <form id="form">
         <input id="query" type="text" placeholder="e.g. counties that border Loja" autocomplete="off" disabled />
         <button id="go" type="submit" disabled>Search</button>
@@ -32,6 +38,35 @@
 
       <div id="status" role="status"></div>
       <section id="steps"></section>
+      </section>
+
+      <section id="sql-pane" class="pane" role="tabpanel" hidden>
+        <div id="sql-model" class="model-row"><span id="sql-model-status">Model not loaded.</span></div>
+        <div class="field">
+          <span class="label">Tables <span class="hint">(new) = never seen in training</span></span>
+          <div id="sql-tables" class="chips"></div>
+          <select id="sql-add" aria-label="Add a table"><option value="">Add a table…</option></select>
+        </div>
+        <textarea id="sql-question" rows="2" placeholder="e.g. Total solar capacity in MW per country in Africa"></textarea>
+        <div class="row-actions">
+          <button id="sql-go" type="button" class="primary">Write SQL and run it</button>
+        </div>
+        <div id="sql-examples" class="examples"></div>
+        <div id="sql-status" role="status"></div>
+        <details id="sql-sql-box" hidden open>
+          <summary><span>SQL</span><span class="meta" id="sql-sql-meta"></span></summary>
+          <textarea id="sql-sql" spellcheck="false" rows="8" aria-label="SQL"></textarea>
+          <div class="row-actions"><button id="sql-run" type="button">Run this SQL</button></div>
+        </details>
+        <details id="sql-result-box" hidden open>
+          <summary><span>Result</span><span class="meta" id="sql-result-meta"></span></summary>
+          <div class="table-wrap"><table id="sql-table"></table></div>
+        </details>
+        <details id="sql-prompt-box" hidden>
+          <summary><span>Prompt sent to the model</span><span class="meta" id="sql-prompt-meta"></span></summary>
+          <pre id="sql-prompt"></pre>
+        </details>
+      </section>
 
       <footer>
         <span id="release"></span>
@@ -53,6 +88,23 @@
       <div class="actions">
         <button id="heavy-cancel" type="button">Not now</button>
         <button id="heavy-ok" type="button" class="primary">Load anyway</button>
+      </div>
+    </dialog>
+    <dialog id="sql-download" aria-labelledby="sql-download-title">
+      <h2 id="sql-download-title">Download the SQL model?</h2>
+      <p>This tab runs <strong id="sql-model-name">rl2-v3-q3-06b</strong>, Qwen3-0.6B fine-tuned to write DuckDB spatial
+        SQL (q4_k_m GGUF), in your browser.</p>
+      <ul>
+        <li>One download of about <strong id="sql-model-size">400 MB</strong> from Hugging Face. The browser keeps it,
+          so later visits skip the download.</li>
+        <li>It runs on this device&rsquo;s CPU: about 10&ndash;40 s per question on a laptop (longer prompts take longer).</li>
+        <li>Tables load when you pick them (up to 34 MB each), plus about 40 MB for the database engine.</li>
+        <li id="sql-mobile">Not recommended on phones and tablets: the model needs about 1.5 GB of memory and the tab may
+          crash.</li>
+      </ul>
+      <div class="actions">
+        <button id="sql-cancel" type="button">Cancel</button>
+        <button id="sql-ok" type="button" class="primary">Download</button>
       </div>
     </dialog>
     <script type="module" src="./src/main.ts"></script>
