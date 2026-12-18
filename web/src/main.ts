@@ -211,7 +211,7 @@ function start() {
 
 start();
 
-// Tabs: Places (default) and SQL (experimental). The SQL tab's code, model and DuckDB build load on first use.
+// Tabs: Places (default) and SQL. The SQL tab's code, model and DuckDB build load on first use.
 const SUBTITLES = {
   places: $('subtitle').textContent ?? '',
   sql: 'Text to SQL. A 0.6B model writes DuckDB spatial SQL for your question about public tables; DuckDB runs it on this page.',

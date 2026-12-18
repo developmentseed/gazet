@@ -24,10 +24,10 @@ query ──► model: place names ──► DuckDB: fuzzy search on the index �
   files from S3 (200-800 MB each), and the 1.33 dev build failed on them outright.
 - **DuckDB-WASM 1.32.0** (DuckDB 1.4.3, the version line gazet runs), pinned.
 
-The page has two tabs: **Places** (the geocoder above, the default) and **SQL (experimental)**, a text-to-SQL model
-on public tables (see [SQL tab](#sql-tab-experimental) below).
+The page has two tabs: **Places** (the geocoder above, the default) and **SQL**, a text-to-SQL model
+on public tables (see [SQL tab](#sql-tab) below).
 
-## SQL tab (experimental)
+## SQL tab
 
 The browser version of `dataset/generative/demo/app.py`: pick lake tables, ask a question,
 and a 0.6B model writes DuckDB spatial SQL that DuckDB-WASM runs on this page. Results show as a table (first 500
