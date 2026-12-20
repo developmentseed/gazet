@@ -36,6 +36,39 @@ TOKENIZER = next(Path.home().glob(".cache/huggingface/hub/models--unsloth--Qwen3
 GEOM_NAMES = ["geom", "the_geom", "shape", "wkb_geometry", "geo"]
 TABLE_PREFIXES = ["tbl_", "t_", "dim_", "raw_", "src_"]
 STYLES = ["camel", "pascal_camel", "prefix"]  # no UPPER_SNAKE: DuckDB folds unquoted identifiers, so it changes nothing
+# v3.1: column names as on many held-out tables: coded abbreviations (NM_MUN, CD_MUN, POP_EST) or another language.
+# Tables keep their names; the schema card still shows each column's values, which is how the model has to tell
+# a name column from a code column on an unseen table.
+ABBR = {"name": "NM", "names": "NMS", "code": "CD", "id": "ID", "number": "NR", "num": "NR", "area": "AREA", "population": "POP",
+        "pop": "POP", "country": "CNTRY", "state": "ST", "type": "TP", "category": "CAT", "date": "DT", "year": "YR",
+        "capacity": "CAP", "length": "LEN", "station": "STN", "city": "CTY", "region": "RGN", "district": "DIST",
+        "count": "CNT", "total": "TOT", "primary": "PRI", "elevation": "ELEV", "height": "HGT", "status": "STAT",
+        "local": "LOC", "long": "LNG", "short": "SHRT", "street": "STR", "address": "ADDR", "zone": "ZN", "level": "LVL"}
+FOREIGN = [  # (language, word map); words not in the map stay as they are
+    ("pt", {"name": "nome", "code": "codigo", "id": "id", "area": "area", "population": "populacao", "country": "pais",
+            "state": "estado", "type": "tipo", "city": "cidade", "region": "regiao", "year": "ano", "date": "data",
+            "capacity": "capacidade", "length": "comprimento", "number": "numero", "elevation": "altitude", "total": "total"}),
+    ("es", {"name": "nombre", "code": "codigo", "area": "superficie", "population": "poblacion", "country": "pais",
+            "state": "estado", "type": "tipo", "city": "ciudad", "region": "region", "year": "anio", "date": "fecha",
+            "capacity": "capacidad", "length": "longitud", "number": "numero", "elevation": "altitud"}),
+    ("fr", {"name": "nom", "code": "code", "area": "superficie", "population": "population", "country": "pays",
+            "state": "etat", "type": "type", "city": "ville", "region": "region", "year": "annee", "date": "date",
+            "capacity": "capacite", "length": "longueur", "number": "numero", "elevation": "altitude"}),
+]
+
+
+def abbrev(col, table):
+    """capacity_mw -> CAP_MW; a bare name/code/id gets a table suffix like NM_MUN (NM_ARPT for airports)."""
+    words = col.lower().split("_")
+    out = [ABBR.get(w, w[:4]).upper() for w in words if w]
+    if len(out) == 1 and words[0] in ("name", "code", "id", "names"):
+        last = table.split("_")[-1]
+        out.append(re.sub(r"[aeiou]", "", last)[:4].upper() or last[:4].upper())
+    return "_".join(out)
+
+
+def foreign(col, lang_map):
+    return "_".join(lang_map.get(w, w) for w in col.lower().split("_"))
 TABLE_LINE = re.compile(r"^TABLE (\S+)  -- ")
 COL_LINE = re.compile(r"^  (\S+) (.+?)  -- ")
 HINT_LINE = re.compile(r"^  ([A-Za-z0-9_]+)\.([A-Za-z0-9_]+): ")
@@ -80,8 +113,16 @@ def build(cards, order, hints, question):
     return "\n\n".join(parts)
 
 
-def rename_maps(cards, order, rng):
-    style = rng.choice(STYLES)
+def rename_maps(cards, order, rng, styles=None):
+    style = rng.choice(styles or STYLES)
+    if style in ("abbrev", "foreign"):
+        lang = rng.choice(FOREIGN)
+        tmap, cmap = {t: t for t in order}, {}
+        for t in order:
+            for c, typ in columns(cards[t]):
+                if not typ.startswith("GEOMETRY"):  # geometry columns keep their names here
+                    cmap.setdefault(c, abbrev(c, t) if style == "abbrev" else foreign(c, lang[1]))
+        return (style if style == "abbrev" else f"foreign_{lang[0]}"), tmap, cmap
     geom = rng.choice(GEOM_NAMES) if rng.random() < 0.6 else None
     prefix = rng.choice(TABLE_PREFIXES)
     tmap, cmap = {}, {}
@@ -128,14 +169,16 @@ def rename_sql(sql, idmap):
     return "".join(out) + sql[pos:]
 
 
-def rename_pair(user, sql, rng):
+def rename_pair(user, sql, rng, styles=None):
     cards, order, hints, question = parse_prompt(user)
     if not order or question is None:
         return None
-    style, tmap, cmap = rename_maps(cards, order, rng)
+    style, tmap, cmap = rename_maps(cards, order, rng, styles)
+    tables_renamed = any(k != v for k, v in tmap.items())
     lake = set(harness.TABLE_DOCS)
-    if any(v.lower() in {t.lower() for t in lake} for v in tmap.values()):
+    if any(v.lower() in {t.lower() for t in lake} for k, v in tmap.items() if k != v):
         return None
+    cmap = {k: v for k, v in cmap.items() if k.lower() != v.lower()}  # unchanged up to case: nothing to rename
     idmap = {**cmap, **tmap}
     if len({v.lower() for v in idmap.values()}) < len({k.lower() for k in idmap}):
         return None  # two old names would get one new name
@@ -147,12 +190,13 @@ def rename_pair(user, sql, rng):
         lines = cards[t].split("\n")
         doc = TABLE_LINE.sub(f"TABLE {tmap[t]}  -- ", lines[0])
         for c, _ in columns(cards[t]):  # column names mentioned in the description
-            doc = re.sub(rf"\b{re.escape(c)}\b", cmap[c], doc)
+            if c in cmap:
+                doc = re.sub(rf"\b{re.escape(c)}\b", cmap[c], doc)
         body = [COL_LINE.sub(lambda m: f"  {cmap.get(m.group(1), m.group(1))} {m.group(2)}  -- ", l) for l in lines[1:]]
         new_cards[tmap[t]] = "\n".join([doc] + body)
     new_hints = [HINT_LINE.sub(lambda m: f"  {tmap.get(m.group(1), m.group(1))}.{cmap.get(m.group(2), m.group(2))}: ", h)
                  for h in hints] if hints else None
-    views = {t: (tmap[t], [(c, cmap[c]) for c, _ in columns(cards[t])]) for t in order}
+    views = {t: (tmap[t], [(c, cmap.get(c, c)) for c, _ in columns(cards[t])]) for t in order}
     return dict(user=build(new_cards, [tmap[t] for t in order], new_hints, question), sql=new_sql, views=views, style=style)
 
 
@@ -163,8 +207,10 @@ def verify1(job):
     import consistency
     try:
         g = c.execute(job["sql"]).fetchmany(2000)
+        c.execute("CREATE SCHEMA aug")  # renamed views live here, so a kept table name does not clash with main
         for t, (new, cols) in job["views"].items():
-            c.execute(f'CREATE VIEW "{new}" AS SELECT ' + ", ".join(f'"{o}" AS "{n}"' for o, n in cols) + f" FROM {t}")
+            c.execute(f'CREATE VIEW aug."{new}" AS SELECT ' + ", ".join(f'"{o}" AS "{n}"' for o, n in cols) + f" FROM main.{t}")
+        c.execute("SET search_path = 'aug,main'")
         p = c.execute(job["new_sql"]).fetchmany(2000)
     except Exception as e:
         return dict(ok=False, error=f"{type(e).__name__}: {str(e).splitlines()[0][:150]}")
@@ -221,6 +267,8 @@ def main():
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--styles", help="comma-separated subset of rename styles (camel,pascal_camel,prefix,abbrev,foreign)")
+    ap.add_argument("--no-distract", action="store_true")
     a = ap.parse_args()
     rows = [json.loads(l) for l in Path(a.inp).read_text().splitlines() if l.strip()][:a.limit]
     out = Path(a.out_dir)
@@ -239,14 +287,14 @@ def main():
     for i, r in enumerate(rows):
         sysm, user, ans = r["messages"]
         if rng.random() < a.rename_share:
-            j = rename_pair(user["content"], ans["content"], rng)
+            j = rename_pair(user["content"], ans["content"], rng, a.styles.split(",") if a.styles else None)
             if j is None:
                 stats["rename: skipped (collision or nothing to rename)"] += 1
             elif too_long(sysm["content"], j["user"], j["sql"]):
                 stats["rename: skipped (too long)"] += 1
             else:
                 jobs.append(dict(j, i=i, orig_sql=ans["content"]))
-        if rng.random() < a.distract_share:
+        if not a.no_distract and rng.random() < a.distract_share:
             d = distract_pair(user["content"], pool, rng)
             if d is None:
                 stats["distract: skipped (no other table)"] += 1
