@@ -21,15 +21,20 @@ const MODEL_MB = 397;
 const SKIP = new Set(['divisions_area', 'eu_nuts_regions']); // not SQL tables / not in the public lake
 
 // From demo/app.py: tables seen in training, then tables never seen in training.
-// Each example checked on the live page (2026-12-20): runs, right answer, mapped. Dropped then: solar plants over
-// 100 MW (model wrote 100000), bicycle thefts (model wrote 'bicycle_theft', data has 'bicycle-theft'), top 20 fire
-// hotspots (model kept 2): all three on held-out tables, all valid SQL with the wrong answer.
+// Each example was asked to the model in the page and its answer checked against reference SQL in Python DuckDB
+// (2026-12-20): right answer, and something on the map. Dropped then: solar plants over 100 MW (model wrote 100000),
+// bicycle thefts ('bicycle_theft' vs 'bicycle-theft' in the data), top 20 fire hotspots (model kept 2), Berlin
+// museums (taxonomy.primary: 145 of 254). Keep only examples that pass such a check.
 const EXAMPLES: [string[], string][] = [
-  [['jp_prefectures'], 'The shape of Fukushima minus Yamagata, as GeoJSON, with its area in km2'],
+  [['paris_velib_stations'], "Vélib' stations within 500 m of the Eiffel Tower (longitude 2.2945, latitude 48.8584), nearest first, with their capacity and lon and lat"],
+  [['countries'], 'Countries in South America with their population, and their shapes as GeoJSON'],
+  [['us_counties'], 'The 10 largest counties in California by land area, with their shapes as GeoJSON in longitude/latitude'],
+  [['uk_districts_bng'], 'The 10 largest districts in the UK by area in km2, with their shapes as GeoJSON in longitude/latitude'],
+  [['ch_cities_lv95'], 'Swiss cities with more than 100,000 inhabitants, with their population and lon and lat'],
+  [['ports', 'countries'], 'Ports in Japan, with lon and lat'],
   [['lisbon_places'], 'Cafes within 300 m of longitude -9.1393, latitude 38.7139, nearest first, with lon and lat'],
-  [['usgs_earthquakes'], 'Earthquakes of magnitude 5 or more, with lon and lat'],
-  [['nl_municipalities'], 'The 5 largest municipalities by land area, with their shapes as GeoJSON'],
-  [['sg_parks'], 'Parks within 1 km of Marina Bay Sands (longitude 103.8607, latitude 1.2834), with lon and lat'],
+  [['volcano_eruptions'], 'Volcanic eruptions since 1900 with an explosivity index (VEI) of 4 or more, with lon and lat'],
+  [['tsunami_events'], 'Tsunamis with waves higher than 20 m, with the year, the country and lon and lat'],
 ];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
