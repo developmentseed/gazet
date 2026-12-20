@@ -169,6 +169,10 @@ Progress 2026-12-16 (afternoon, on the laptop; HF CLI login as yellowcap works, 
   v1 +4.8 (paired, beyond noise). Best public small SQL model; default of the Gradio demo (feat/data-v31) and the
   browser SQL tab (feat/browser-sql-tab). Modal spent: $39.85 of ~$42 ($30 credits + $9.85 billed).
   Browser SQL tab: PR #23 (`feat/browser-sql-tab`).
+- Published 2026-12-20 (after merging #23 and #24): `data/train_v3.parquet` (4,628 judge-correct v3 / v3.1 pairs,
+  `in_dev_v3` flag) and `data/generated_v3_all.parquet` (all 5,040) in gazet-sql-data (`publish_generated.py`; judge
+  reasons left out, as for v1); per-question eval results, pass@8 and GGUF checks under `<run>/eval/` in gazet-models
+  for every v3 / v3.1 run. Nothing of this work is local-only any more except `runs/` working files.
 - `modal_grpo.py::sample`: pass@8 samples via Unsloth's vLLM (plain `vllm.LLM` needs nvcc, missing in the image),
   uploaded to `<run>/samples/` for `passk.py`.
 - GRPO on Modal: `finetune/modal_grpo.py` (`--vllm`: Unsloth fast_inference, vLLM rollouts and prefilter; pinned
