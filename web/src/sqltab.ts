@@ -21,15 +21,15 @@ const MODEL_MB = 397;
 const SKIP = new Set(['divisions_area', 'eu_nuts_regions']); // not SQL tables / not in the public lake
 
 // From demo/app.py: tables seen in training, then tables never seen in training.
+// Each example checked on the live page (2026-12-20): runs, right answer, mapped. Dropped then: solar plants over
+// 100 MW (model wrote 100000), bicycle thefts (model wrote 'bicycle_theft', data has 'bicycle-theft'), top 20 fire
+// hotspots (model kept 2): all three on held-out tables, all valid SQL with the wrong answer.
 const EXAMPLES: [string[], string][] = [
-  [['power_plants', 'countries'], 'Solar power plants over 100 MW in Africa, with their locations'],
   [['jp_prefectures'], 'The shape of Fukushima minus Yamagata, as GeoJSON, with its area in km2'],
   [['lisbon_places'], 'Cafes within 300 m of longitude -9.1393, latitude 38.7139, nearest first, with lon and lat'],
   [['usgs_earthquakes'], 'Earthquakes of magnitude 5 or more, with lon and lat'],
-  [['uk_police_crimes'], 'Bicycle thefts, with lon and lat'],
   [['nl_municipalities'], 'The 5 largest municipalities by land area, with their shapes as GeoJSON'],
   [['sg_parks'], 'Parks within 1 km of Marina Bay Sands (longitude 103.8607, latitude 1.2834), with lon and lat'],
-  [['br_fire_hotspots', 'br_sp_municipalities'], 'The 20 fire hotspots with the highest frp, the municipality each falls in, and lon and lat'],
 ];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -198,10 +198,28 @@ function renderTable(r: QueryResult & { geometry: string[] }): void {
 const LON = ['lon', 'lng', 'longitude', 'x', 'centre_lon', 'center_lon'];
 const LAT = ['lat', 'latitude', 'y', 'centre_lat', 'center_lat'];
 
+/** A GeoJSON geometry from a cell (JSON text or an already parsed object) whose first coordinate is lon/lat, else null. */
+export function geojsonLonLat(v: unknown): GeoJSON.Geometry | null {
+  let g: any = v;
+  if (typeof v === 'string') {
+    if (!v.startsWith('{"type"')) return null;
+    try { g = JSON.parse(v); } catch { return null; }
+  }
+  if (!g || typeof g !== 'object' || typeof g.type !== 'string' || !('coordinates' in g || 'geometries' in g)) return null;
+  let c: any = g.coordinates ?? g.geometries?.[0]?.coordinates;
+  while (Array.isArray(c) && Array.isArray(c[0])) c = c[0];
+  return Array.isArray(c) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90 ? g : null;
+}
+
 /** Map features: GeoJSON geometry columns, or else lon/lat columns (as demo/app.py `features`). */
 export function features(r: QueryResult & { geometry: string[] }): GeoJSON.Feature[] {
   const names = r.columns.map((c) => c.name);
+  // GEOMETRY columns (sent as GeoJSON by display()), plus text columns holding GeoJSON the query made itself
+  // (ST_AsGeoJSON: "with their shapes as GeoJSON"); those count only with lon/lat coordinates, as nothing reprojects them.
   const geoIdx = r.geometry.map((g) => names.indexOf(g));
+  names.forEach((_, i) => {
+    if (!geoIdx.includes(i) && r.rows.some((row) => geojsonLonLat(row[i]))) geoIdx.push(i);
+  });
   const lon = names.findIndex((n) => LON.includes(n.toLowerCase()));
   const lat = names.findIndex((n) => LAT.includes(n.toLowerCase()));
   const out: GeoJSON.Feature[] = [];
@@ -212,7 +230,8 @@ export function features(r: QueryResult & { geometry: string[] }): GeoJSON.Featu
     });
     if (geoIdx.length) {
       for (const i of geoIdx) {
-        if (typeof row[i] === 'string' && row[i].startsWith('{')) out.push({ type: 'Feature', geometry: JSON.parse(row[i]), properties: props });
+        const g = geojsonLonLat(row[i]);
+        if (g) out.push({ type: 'Feature', geometry: g, properties: props });
       }
     } else if (lon >= 0 && lat >= 0) {
       const x = Number(row[lon]);
