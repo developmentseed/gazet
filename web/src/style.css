@@ -34,14 +34,43 @@ table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 
 th, td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line); }
 footer { margin-top: auto; display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
 footer a { color: var(--muted); }
-#heavy-warning { max-width: min(460px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; color: var(--ink); font-size: 0.92rem; line-height: 1.4; }
-#heavy-warning::backdrop { background: rgb(20 30 34 / 55%); }
-#heavy-warning h2 { margin: 0 0 8px; font-size: 1.1rem; }
-#heavy-warning ul { padding-left: 1.2em; margin: 8px 0; }
-#heavy-warning .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-#heavy-warning button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: #f6f8f8; color: var(--ink); }
-#heavy-warning button.primary { border: 0; background: var(--accent); color: white; }
+dialog { max-width: min(460px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; color: var(--ink); font-size: 0.92rem; line-height: 1.4; }
+dialog::backdrop { background: rgb(20 30 34 / 55%); }
+dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+dialog ul { padding-left: 1.2em; margin: 8px 0; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+dialog button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: #f6f8f8; color: var(--ink); }
+dialog button.primary { border: 0; background: var(--accent); color: white; }
 #status .load-anyway { margin-left: 4px; padding: 4px 10px; border: 0; border-radius: 6px; background: var(--accent); color: white; font-size: 0.85rem; }
+#tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+#tabs button { border: 0; background: none; padding: 6px 12px; font-size: 0.9rem; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+#tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.pane { display: flex; flex-direction: column; gap: 12px; }
+.pane[hidden] { display: none; }
+button.primary { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--accent); color: white; }
+button.primary:disabled { opacity: 0.5; cursor: default; }
+#sql-pane button:not(.primary):not(.chip-x) { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #f6f8f8; color: var(--ink); }
+#sql-pane textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.92rem; resize: vertical; }
+#sql-sql { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem !important; margin-top: 6px; white-space: pre; }
+.field { display: grid; gap: 6px; }
+.label { font-size: 0.85rem; font-weight: 600; }
+.label .hint { font-weight: 400; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: #eef5f3; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 0.8rem; }
+.chip-x { border: 0; background: none; color: var(--muted); padding: 0 4px; font-size: 0.95rem; line-height: 1; }
+#sql-add { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.85rem; background: white; }
+.row-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.examples button { border: 1px solid var(--line) !important; background: #f6f8f8; border-radius: 999px !important; padding: 3px 10px !important; font-size: 0.8rem; color: var(--ink); text-align: left; }
+.model-row { font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.model-row progress { flex: 1; min-width: 120px; }
+#sql-status { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; line-height: 1.4; }
+#sql-status.error { color: #9b2c2c; }
+.table-wrap { overflow: auto; max-height: 360px; }
+.table-wrap table { white-space: nowrap; }
+.table-wrap td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.sql-popup { font-size: 0.78rem; max-height: 220px; overflow: auto; }
+dialog li.warn { color: #9b2c2c; font-weight: 600; }
 @media (max-width: 800px) {
   body { grid-template-columns: 1fr; grid-template-rows: auto 50vh; }
   #panel { height: auto; border-right: 0; }
