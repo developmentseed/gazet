@@ -1,5 +1,8 @@
 # Gazet Dataset Generation
 
+This is the template pipeline for the geocoder. The text-to-SQL models over any schema have their own pipeline in
+[generative/](generative/README.md).
+
 Generates synthetic training data for fine-tuning the geocoding model.
 Two datasets come out of one pipeline run:
 
@@ -59,7 +62,7 @@ gazet-dataset full-pipeline --config dataset/config.yaml
 ```
 
 That's it. It runs all four steps in order and puts the results in
-`dataset/output/runs/my-run-001/`.
+`dataset/output/runs/{run_name}/`.
 
 If you want to run steps individually (e.g. to re-export without regenerating):
 
@@ -226,23 +229,6 @@ Change `run_name` and regenerate from scratch whenever you:
 
 For local runs, the default is a clean run. For Modal, `modal-generate` appends
 by default; pass `--fresh` to overwrite existing samples.
-
----
-
-## Data quality checks
-
-After a run, spot-check the output with the pytest suite:
-
-```bash
-uv run --extra dev pytest dataset/tests/ -v
-```
-
-The suite reads `dataset/output/dataset_validated.jsonl` plus the exported
-`runs/{run_name}/*.jsonl` and verifies: schema, no unresolved `{placeholders}`
-in questions, candidate refs resolve, SQL shape, template coverage,
-subtype-filtered templates match their phrasing, disambiguation samples have
-same-name distractors, and exported assistant payloads parse as valid
-JSON / SQL. Tests skip gracefully when outputs are missing.
 
 ---
 

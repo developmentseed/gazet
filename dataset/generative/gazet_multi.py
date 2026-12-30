@@ -560,7 +560,7 @@ def generate(n_total, seed, only=None, tag=""):
             cands = ex.pop("candidates")
             msgs = lm.plan_messages(ex["question"], cands)
             rec = {**ex, "split": split, "plan_messages": msgs,
-                   "places_messages": [{"role": "system", "content": lm._PLACES_SYSTEM_PROMPT},
+                   "places_messages": [{"role": "system", "content": lm.PLACES_SYSTEM_PROMPT},
                                        {"role": "user", "content": ex["question"]}]}
             files[split].write(json.dumps(rec, ensure_ascii=False) + "\n")
             counts[f"{split} {tid}"] += 1
@@ -947,7 +947,6 @@ def variants(max_v1, multi_only=False):
     """Short-name variants: the division named without its 'Province'/'Region' suffix, with fresh candidates from
     gazet's search. Kept only when every plan ID is still a candidate and the plan is unchanged."""
     from gazet import lm
-    from gazet.plan import dumps
     from gazet_plan import canonical
     g = Gen(5)
     stats = Counter()
@@ -1020,7 +1019,7 @@ def variants(max_v1, multi_only=False):
                 continue
             nq, pl, msgs = res
             f.write(json.dumps({"question": nq, "places": pl, "plan": plan, "family": r["family"], "plan_messages": msgs,
-                                "places_messages": [{"role": "system", "content": lm._PLACES_SYSTEM_PROMPT},
+                                "places_messages": [{"role": "system", "content": lm.PLACES_SYSTEM_PROMPT},
                                                     {"role": "user", "content": nq}]}, ensure_ascii=False) + "\n")
             n += 1
     print("plan v1 short variants", n, dict(stats))

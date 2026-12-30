@@ -253,7 +253,7 @@ def run_pipeline(
     finally:
         fout.close()
 
-    print(f"\nResults by family:")
+    print("\nResults by family:")
     for fam in sorted(family_progress.keys()):
         s = family_progress[fam]["success"]
         f = family_progress[fam]["failed"]

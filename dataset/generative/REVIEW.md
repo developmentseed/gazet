@@ -1,5 +1,8 @@
 # Review of the generative SQL data work (2026-11-10)
 
+> History, kept for the evidence. The current state is in [HANDOFF.md](HANDOFF.md). The private repos named here
+> (`gazet-sql-qwen35`, `gazet-generative-sql`) were deleted on 2026-11-21 and replaced by `gazet-models` and `gazet-sql-data`.
+
 A critical read of the pipeline, the 21,218-pair training set v1 and the gold set, done with Claude Code
 before any fine-tune. Numbers come from profiling `runs/train/` and `gold/gold_v1.jsonl`.
 The data is now on Hugging Face (private): `developmentseed/gazet-generative-sql`.

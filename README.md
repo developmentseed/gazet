@@ -11,13 +11,34 @@ app_port: 7860
 
 <img src="assets/gazet-logo.svg" alt="Gazet logo" width="64" />
 
-Lean natural-language geocoder with GIS operations over Overture and Natural Earth parquet datasets.
+Small, open models for geospatial work, and a lean natural-language geocoder with GIS operations over Overture and Natural Earth parquet datasets.
 
-Gazet  is built to be easily packagable and minimal in setup, trying to push the boundaries on how small we can go in setup for LLM driven data applications. It is built for working with small language models and parquet files.
+Gazet is built to be easily packagable and minimal in setup, trying to push the boundaries on how small we can go in setup for LLM driven data applications. It is built for working with small language models and parquet files.
 
 The name inspired by [Gazetteer](https://en.wikipedia.org/wiki/Gazetteer). A gazetteer is a geographical dictionary or directory used in conjunction with a map or atlas.
 
-[![Model on HF](https://huggingface.co/datasets/huggingface/badges/resolve/main/model-on-hf-sm.svg)](https://huggingface.co/developmentseed/gazet-model) [![Dataset on HF](https://huggingface.co/datasets/huggingface/badges/resolve/main/dataset-on-hf-sm.svg)](https://huggingface.co/datasets/developmentseed/gazet-dataset)
+**Try it in the browser, no server needed:** https://developmentseed.org/gazet/
+
+## What is in this repository
+
+| Folder | What |
+| --- | --- |
+| `src/gazet/`, `gazet_demo.py` | the geocoder: FastAPI service and Streamlit demo (this page) |
+| [`web/`](web/README.md) | browser demo: places and text-to-SQL, with the models running in the page |
+| [`dataset/`](dataset/README.md) | template pipeline that makes the geocoder's training data |
+| [`dataset/generative/`](dataset/generative/README.md) | text-to-SQL and plan models: data generation, evaluation and results. Start with [HANDOFF.md](dataset/generative/HANDOFF.md) |
+| [`finetune/`](finetune/README.md) | training scripts (Modal and Hugging Face Jobs) |
+| [`modal_serve/`](modal_serve/README.md), [`DEPLOY_TO_HF.md`](DEPLOY_TO_HF.md) | deploying the geocoder to Modal or a Hugging Face Space |
+
+## Models and data
+
+| Hugging Face repo | What | Used by |
+| --- | --- | --- |
+| [gazet-models](https://huggingface.co/developmentseed/gazet-models) | current models, one folder per run. `plan-v5-smol135` (135M): places and plans. `rl2-v31-q3-06b` (0.6B): text to DuckDB spatial SQL | `web/`, `dataset/generative/demo/` |
+| [gazet-sql-data](https://huggingface.co/datasets/developmentseed/gazet-sql-data) | their training data, the public tables and the browser demo's place index | `web/`, `finetune/`, `dataset/generative/` |
+| [gazet-model](https://huggingface.co/developmentseed/gazet-model) | the first geocoder model (Qwen3.5-0.8B) | the API below, `Dockerfile` |
+| [gazet-dataset](https://huggingface.co/datasets/developmentseed/gazet-dataset) | its training data; the plan models' labels are derived from it | `dataset/generative/` |
+| [gazet-geodata](https://huggingface.co/datasets/developmentseed/gazet-geodata) | normalized Overture, Natural Earth and urban centres | `Dockerfile` |
 
 ## Local setup
 
@@ -38,11 +59,12 @@ uv sync --extra dev --extra demo
 5. Download the [GHSL Urban Centre Database](https://human-settlement.emergency.copernicus.eu/ghs_ucdb_2024.php) (GHS-UCDB R2024A): named city polygons for places Overture has only as a point, such as London
 6. Normalize everything: `python -m dataset.scripts.normalize_geodata`
 
-Example for downloading overture
+Example for downloading overture. S3 keeps only the last few releases, so set a current one ([list](https://docs.overturemaps.org/release/latest/)); the first model was trained on 2026-02-18.0.
 
 ```bash
-aws s3 sync s3://overturemaps-us-west-2/release/2026-02-18.0/theme=divisions/type=division_area/ data/overture/divisions_area
-aws s3 sync s3://overturemaps-us-west-2/release/2026-02-18.0/theme=divisions/type=division/ data/overture/division
+RELEASE=2026-11-18.0
+aws s3 sync s3://overturemaps-us-west-2/release/$RELEASE/theme=divisions/type=division_area/ data/overture/divisions_area
+aws s3 sync s3://overturemaps-us-west-2/release/$RELEASE/theme=divisions/type=division/ data/overture/division
 ```
 
 Example for running conversion script for natural earth
@@ -59,9 +81,18 @@ curl -LO https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_UCDB_GLOBE_R2
 unzip GHS_UCDB_GLOBE_R2024A_V1_1.zip GHS_UCDB_GLOBE_R2024A.gpkg -d data/ghsl
 ```
 
-### Based on ollama
+### Model
 
-For now, gazet relies on [ollama](https://ollama.com/). For remote (cloud) models, ensure you are loged into Ollama.
+By default the API uses the fine-tuned model, served by [llama.cpp](https://github.com/ggml-org/llama.cpp)'s
+`llama-server` on port 9000 (`LLAMA_SERVER_URL`):
+
+```bash
+hf download developmentseed/gazet-model models/ckpt-q8_0.gguf --local-dir .
+llama-server -m models/ckpt-q8_0.gguf --port 9000 --ctx-size 2048
+```
+
+With `backend=dspy`, requests go to a general model through [Ollama](https://ollama.com/) instead (`gpt-oss:20b-cloud`,
+set in `config.py`; cloud models need an Ollama login).
 
 ## Usage
 
@@ -88,14 +119,16 @@ uv run streamlit run gazet_demo.py   # demo UI
 
 | Module | Contents |
 | --- | --- |
-| `config.py` | data paths, model name, SQL schema description |
-| `schemas.py` | `SUBTYPES`, `COUNTRIES`, `Place`, `PlacesResult` |
-| `lm.py` | DSPy signatures + LM init (`extract`, `write_sql`) |
-| `search.py` | fuzzy search against `divisions_area` / `natural_earth` |
+| `config.py` | data paths, model settings, SQL schema description |
+| `schemas.py` | request, candidate and response types |
+| `prompts.py` | prompts shared by training data and inference |
+| `lm.py` | model calls: llama-server (default) and DSPy/Ollama |
+| `plan.py` | plan language and its compiler to SQL (`GAZET_SQL_MODE=plan`) |
+| `search.py` | fuzzy search and ID lookup in the place tables |
 | `geometry.py` | geometry simplification / GeoJSON normalization (no LLM dependency) |
-| `sql.py` | code-act SQL generation loop |
+| `sql.py` | runs the generated SQL |
 | `export.py` | GeoJSON FeatureCollection writer |
-| `api.py` | FastAPI app: `/search` (LLM), `/search/fuzzy` (fuzzy-only), `/geometry/{id}` (direct ID lookup) |
+| `api.py` | FastAPI app: `/search` (LLM or fuzzy), `/search/stream`, `/search/fuzzy`, `/geometry/{id}`, `/health` |
 
 ## Design notes
 
@@ -107,7 +140,7 @@ uv run streamlit run gazet_demo.py   # demo UI
 - `api.py` also exposes GET `/geometry/{id}?source=divisions_area&simplify=true` — fetch a single feature's geometry directly by ID, no fuzzy matching or LLM involved. `source` is inferred from the ID if omitted (Natural Earth IDs are prefixed `ne_`). Returns a single GeoJSON Feature, 404 if not found.
 - The spatial extension is loaded once at API startup (FastAPI `lifespan`) onto a shared DuckDB connection stored on `app.state`; each request gets a cheap `cursor()` off it instead of paying DuckDB's ~90ms `LOAD spatial` cost per call.
 - LM is initialised at import time in `lm.py`, suitable for a long-lived server process.
-- Data lives in `data/overture/` and `data/natural_earth_geoparquet/` (not tracked in git).
+- Data lives in `data/` (not tracked in git, apart from two small test files). Normalized copies are used when present.
 
 ## Attributions
 

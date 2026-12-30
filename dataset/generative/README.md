@@ -8,7 +8,8 @@ over arbitrary schemas, so the small model learns DuckDB spatial rather than two
 Goal: find the smallest model that writes good spatial SQL on a laptop CPU (llama.cpp / Ollama),
 for use as a tool in agentic geospatial workflows.
 
-See [FINDINGS.md](FINDINGS.md) for the decisions, experiments and results so far.
+Start with [HANDOFF.md](HANDOFF.md): current models, next steps and a map of the files. [HISTORY.md](HISTORY.md),
+[REVIEW.md](REVIEW.md) and [FINDINGS.md](FINDINGS.md) hold the log and the experiments.
 
 ## Pipeline
 
@@ -74,6 +75,7 @@ Same 12 scenarios (72 pairs) per model; "usable" = executes x hand-graded correc
 10-12 graded pairs per model, so differences of one or two items are noise. Zero-shot small models
 (Qwen2.5-Coder 0.5B/1.5B, Qwen3-0.6B, Qwen3.5-0.8B, gazet-model) all scored 0% execution match on
 the gold pairs (`pilot/small_model_baseline/`), so fine-tuning is required.
+The fine-tuned model now reaches 58% on gold v1 (HANDOFF.md).
 
 `pilot/out.validated.jsonl` is a Haiku reference run; its hand labels live in `eval_small.py`
 (`WRONG`, `MINOR`), and `pilot/grading/` holds the blind bake-off grades (C = correct, M = minor

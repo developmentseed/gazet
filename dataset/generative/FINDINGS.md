@@ -1,5 +1,8 @@
 # Findings: generative spatial text-to-SQL data
 
+> History, kept for the evidence. The current state is in [HANDOFF.md](HANDOFF.md). The private repos named here
+> (`gazet-sql-qwen35`, `gazet-generative-sql`) were deleted on 2026-11-21 and replaced by `gazet-models` and `gazet-sql-data`.
+
 Working log of the investigation started 2026-10-27, carried out together with Claude Code.
 It records what we decided, what we measured and what is still open. Numbers come from the files in
 `pilot/` unless stated otherwise.
@@ -321,15 +324,3 @@ plan sub-tasks).
   Worth reporting upstream.
 - DuckDB 2.0 rejects the arrow lambda `x -> x + 1`; write `lambda x: x + 1`.
 - Mixed CRS labels on lon/lat data (EPSG:4326 vs OGC:CRS84) block spatial joins; the harness views relabel them.
-
-## Next steps
-
-1. Done: v3 grounding improved correctness. The spheroid-cast and UTM-scope rules are added for the
-   next round.
-2. Done: MiniMax-M3 judge (Experiment 5) and the self-consistency check (Experiment 6).
-3. Done: gold evaluation set, 342 pairs in `gold/gold_v1.jsonl` (Experiment 7).
-4. **First training set.** Generated: 21,218 pairs (Experiment 8). Still to do: ~20k pairs (mixed agent-style and human-style questions, plus repair
-   examples where failed SQL + error leads to fixed SQL). Fine-tune a size sweep
-   (Qwen2.5-Coder-0.5B, Qwen3-0.6B, Qwen2.5-Coder-1.5B) with `finetune/`. Plot execution match against
-   laptop latency.
-5. Later: reinforcement learning with an execution-match reward (FrogNano-style), and a larger, more diverse data lake.

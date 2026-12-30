@@ -21,7 +21,6 @@ import warnings
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from functools import partial
 
 import duckdb
 import pandas as pd
@@ -1657,7 +1656,7 @@ def generate_template_based_sample(
         result = con.execute(_for_execution(sql)).fetchdf()
         if result.empty:
             return None
-    except Exception as e:
+    except Exception:
         # Errors are tracked in worker return, no need to print
         return None
 
@@ -1887,7 +1886,7 @@ def main():
     
     # Load relation tables once to check availability
     print("Loading relation tables...")
-    tables = load_relation_tables(intermediate_dir, quiet=False)
+    load_relation_tables(intermediate_dir, quiet=False)
     
     # Use configured target counts or defaults
     if TARGET_COUNTS is None:

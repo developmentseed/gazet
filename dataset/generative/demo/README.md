@@ -40,4 +40,4 @@ set `MODEL_FILE=rl2-v31-q3-06b/gguf/gazet-rl2-v31-q3-06b-q4_k_m.gguf`.
 ## Hosting
 
 Docker Spaces need a paid plan: PRO on a personal account, Team for the developmentseed organisation. With one,
-`demo/deploy.sh [SPACE_ID]` creates the private Space; then add a read-only token as the Space secret `HF_TOKEN`.
+`demo/deploy.sh [SPACE_ID]` creates the private Space. No token is needed while the model and data repos are public.

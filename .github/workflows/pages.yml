@@ -5,7 +5,7 @@ name: Browser demo (GitHub Pages)
 
 on:
   push:
-    branches: [main, feat/browser-demo]
+    branches: [main]
     paths: ["web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 

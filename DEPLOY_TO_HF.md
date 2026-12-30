@@ -19,31 +19,7 @@ uvx hf  # run without installing
 
 ## 1. Push Model to Hugging Face
 
-The finetuned model should be converted to GGUF format before uploading.
-
-### Convert to GGUF (if not already done)
-
-```bash
-# Download merged model from Modal
-modal volume get gazet checkpoints/qwen35-v1/merged ./finetune/models/qwen35-v1-merged
-
-# Convert to GGUF (requires llama.cpp repo)
-uv run \
-    --no-project \
-    --with transformers \
-    --with sentencepiece \
-    --with protobuf \
-    --with torch \
-    python convert_hf_to_gguf.py \
-    ./finetune/models/qwen35-v1-merged \
-    --outtype bf16 \
-    --outfile ./finetune/models/ckpt-bf16.gguf
-```
-
-# Quantize to 8-bits
-```bash
-llama-quantize ckpt-bf16.gguf ckpt-q8_0.gguf Q8_0
-```
+Convert the finetuned model to GGUF first: see [finetune/README.md](finetune/README.md), step 3.
 
 ### Upload GGUF model
 
@@ -155,7 +131,7 @@ The Space will use the Dockerfile at the repo root.
 
 ```bash
 # Add remote for the Space
-git remote add space https://huggingface.co/spaces/developmentseed/gazet-space
+git remote add space https://huggingface.co/spaces/developmentseed/gazet
 
 # Push main branch
 git push space main
@@ -167,10 +143,11 @@ git push space main
 2. Installs Python dependencies via `uv`
 3. Downloads model from `developmentseed/gazet-model` to `models/ckpt-q8_0.gguf`
 4. Downloads geodata from `developmentseed/gazet-geodata` to `data/`
-5. Runs supervisord to manage three processes:
+5. Runs supervisord to manage four processes:
    - `llama-server` on port 9000 (GGUF inference)
    - FastAPI `gazet.api:app` on port 8000 (SQL/geospatial API)
-   - Streamlit demo on port 7860 (web UI)
+   - Streamlit demo on port 8501 (web UI)
+   - nginx on port 7860, which serves the demo at `/` and the API at `/api`
 
 ### Environment variables
 
@@ -179,7 +156,8 @@ The Space is configured with:
 ```dockerfile
 ENV GAZET_DATA_DIR=$HOME/app/data \
     LLAMA_SERVER_URL=http://localhost:9000 \
-    GAZET_API_URL=http://localhost:8000
+    GAZET_API_URL=http://localhost:8000 \
+    GAZET_PUBLIC_API_URL=/api
 ```
 
 `GAZET_USE_NORMALIZED_DATA=1` by default, so the app will use the normalized copies.
@@ -190,7 +168,7 @@ ENV GAZET_DATA_DIR=$HOME/app/data \
 
 Once the Space builds and starts:
 
-1. Visit: https://huggingface.co/spaces/developmentseed/gazet-space
+1. Visit: https://huggingface.co/spaces/developmentseed/gazet
 2. The Streamlit demo should load on port 7860
 3. Try a query like "mountain ranges in Ecuador"
 
@@ -202,42 +180,7 @@ View logs in the HF Space UI.
 
 ## 5. Update Model or Data
 
-### Update model
-
-```bash
-# Upload new GGUF
-hf upload developmentseed/gazet-model \
-    ./finetune/models/ckpt-q8_0.gguf \
-    /models/ckpt-q8_0.gguf \
-    --commit-message <message>
-```
-
-Then rebuild the Space (via HF UI or by pushing a commit).
-
-### Update geodata
-
-```bash
-# Upload new normalized data
-hf upload developmentseed/gazet-geodata \
-    ./data/overture_normalized \
-    /overture_normalized \
-    --repo-type dataset \
-    --commit-message <message>
-
-hf upload developmentseed/gazet-geodata \
-    ./data/natural_earth_normalized \
-    /natural_earth_normalized \
-    --repo-type dataset \
-    --commit-message <message>
-
-hf upload developmentseed/gazet-geodata \
-    ./data/urban_centres_normalized \
-    /urban_centres_normalized \
-    --repo-type dataset \
-    --commit-message <message>
-```
-
-The Space will use the updated data on next rebuild.
+Repeat the uploads of step 1 (model) or step 2 (geodata), then rebuild the Space (via the HF UI or by pushing a commit).
 
 ---
 
@@ -248,8 +191,8 @@ Test locally before deploying to ensure model and data work together:
 ```bash
 # Download model from HF
 hf download developmentseed/gazet-model \
-    /models/ckpt-q8_0.gguf \
-    --local-dir models
+    models/ckpt-q8_0.gguf \
+    --local-dir .
 
 # Download geodata from HF (only normalized data is downloaded)
 hf download developmentseed/gazet-geodata \
@@ -272,5 +215,5 @@ uv run streamlit run gazet_demo.py
 
 - Model: https://huggingface.co/developmentseed/gazet-model
 - Dataset: https://huggingface.co/datasets/developmentseed/gazet-geodata
-- Space: https://huggingface.co/spaces/developmentseed/gazet-space
+- Space: https://huggingface.co/spaces/developmentseed/gazet
 - HF CLI docs: https://huggingface.co/docs/huggingface_hub/en/guides/cli
