@@ -12,7 +12,7 @@ services:
   llama:
     image: ghcr.io/ggml-org/llama.cpp:server
     volumes:
-      - ./finetune/models/qwen-base-run/ckpt-001.gguf:/models/model.gguf:ro
+      - ./finetune/models/ckpt-q8_0.gguf:/models/model.gguf:ro
     command: >
       -m /models/model.gguf
       --port 9000

@@ -111,7 +111,7 @@ def build_inventory_to_dir(output_dir: Path) -> dict:
     con.close()
 
     total = len(divisions_df) + len(natural_earth_df)
-    print(f"\nInventory build complete")
+    print("\nInventory build complete")
     print(f"  Total entities: {total}")
     return {"divisions_area": len(divisions_df), "natural_earth": len(natural_earth_df)}
 

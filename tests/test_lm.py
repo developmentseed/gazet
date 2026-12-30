@@ -1,11 +1,11 @@
 """Tests for gazet.lm — prompt templates, postprocessing, and GGUF helpers."""
 
 from gazet.lm import (
-    _PLACES_SYSTEM_PROMPT,
     _SYSTEM_PROMPT_TEMPLATE,
     _USER_PROMPT_TEMPLATE,
     _postprocess_sql,
 )
+from gazet.prompts import PLACES_SYSTEM_PROMPT
 from gazet.schemas import PlacesResult
 
 
@@ -82,9 +82,9 @@ class TestPromptTemplates:
         assert "get boundary" in formatted
 
     def test_places_system_prompt_has_examples(self):
-        assert "EXAMPLES:" in _PLACES_SYSTEM_PROMPT
-        assert "Puri, Odisha" in _PLACES_SYSTEM_PROMPT
-        assert "Amazon basin" in _PLACES_SYSTEM_PROMPT
+        assert "EXAMPLES:" in PLACES_SYSTEM_PROMPT
+        assert "Puri, Odisha" in PLACES_SYSTEM_PROMPT
+        assert "Amazon basin" in PLACES_SYSTEM_PROMPT
 
 
 class TestGeneratePlacesFallback:

@@ -138,12 +138,12 @@ Where the page finds the model and data: `VITE_MODEL_URL` (default `./models/gaz
 `VITE_DATA_URL` (default `./data/`), at build time. Both hosts must send CORS headers; Hugging Face does.
 
 The page must be cross-origin isolated (COOP `same-origin`, COEP `require-corp`) for wllama to run multithreaded.
-`vite.config.ts` sets the headers for `dev` and `preview`; a static host must set them too (GitHub Pages cannot; an
-HF static Space, Netlify or Cloudflare Pages can).
+`vite.config.ts` sets the headers for `dev` and `preview`; a static host must set them too, or use the
+service worker described under Hosting.
 
 ## Hosting (GitHub Pages)
 
-`.github/workflows/pages.yml` builds `web/` on pushes to `main` and `feat/browser-demo` and publishes it to GitHub
+`.github/workflows/pages.yml` builds `web/` on pushes to `main` and publishes it to GitHub
 Pages (https://developmentseed.org/gazet/). The site holds only the page: the model and the place index load from the
 Hugging Face Hub (`developmentseed/gazet-models`, `developmentseed/gazet-sql-data/web-demo/`), which serve CORS and
 range requests. GitHub Pages cannot send COOP/COEP headers, so `public/coi-serviceworker.min.js` (MIT) adds them
@@ -212,9 +212,6 @@ evaluation prompts, from `gazet.lm` and `dataset/generative/runs/gazet_compat/pr
   2026-10-21 to 2026-11-18 only 8 index IDs were added and 11 removed (72,886 of about 72.9k unchanged).
 - Same scope as gazet's natural-language mode: countries, regions and counties (no cities), plus Natural Earth.
 
-## Not done yet
+## Not measured
 
-- Publishing: the model is public (`developmentseed/gazet-models`); the index and geometry data are still local. A public deployment needs `public/data/` on a public host with CORS
-  (e.g. an HF model and dataset repo) and a static host that can send COOP/COEP headers.
-- The production build passed the e2e test from a plain static server (no COOP/COEP headers), as on Pages.
-- Speed in a real browser with WebGPU is not measured.
+- Speed in a real browser with WebGPU.

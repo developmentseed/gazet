@@ -174,7 +174,6 @@ def rename_pair(user, sql, rng, styles=None):
     if not order or question is None:
         return None
     style, tmap, cmap = rename_maps(cards, order, rng, styles)
-    tables_renamed = any(k != v for k, v in tmap.items())
     lake = set(harness.TABLE_DOCS)
     if any(v.lower() in {t.lower() for t in lake} for k, v in tmap.items() if k != v):
         return None

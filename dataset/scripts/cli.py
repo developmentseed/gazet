@@ -50,10 +50,10 @@ def should_rebuild_relations(config: dict, intermediate_dir: Path, append: bool)
             config_countries = set(config['countries'])
             
             if existing_countries != config_countries:
-                print(f"WARNING: Countries changed:")
+                print("WARNING: Countries changed:")
                 print(f"    Previous: {sorted(existing_countries)}")
                 print(f"    New: {sorted(config_countries)}")
-                print(f"    Will rebuild relation tables to include new countries")
+                print("    Will rebuild relation tables to include new countries")
                 return True
             else:
                 print(f"Countries unchanged: {sorted(config_countries)}")
@@ -134,7 +134,7 @@ def build_relations(config_path: Path):
     print("STEP 1: Building Relation Tables")
     print("=" * 60)
     print(f"Countries: {', '.join(config['countries'])}")
-    print(f"\nAuto-calculated relation limits:")
+    print("\nAuto-calculated relation limits:")
     for rel_type, limit in relation_limits.items():
         print(f"  {rel_type:20s}: {limit:,}")
     print()
@@ -185,7 +185,7 @@ def validate_dataset(config_path: Path):
     print("=" * 60)
     
     script_dir = Path(__file__).parent
-    result = subprocess.run(
+    subprocess.run(
         [sys.executable, str(script_dir / "validate_dataset.py")],
         check=True
     )

@@ -2,7 +2,8 @@
 
 LoRA fine-tuning of Qwen3.5-0.8B (via Unsloth) to perform two geospatial
 tasks (text-to-SQL and place extraction), then serving locally via
-llama-server.
+llama-server. This is the first geocoder model (`developmentseed/gazet-model`). The newer text-to-SQL and plan
+models use the scripts under [Newer models](#newer-models).
 
 ---
 
@@ -119,10 +120,8 @@ uv run \
     ./finetune/models/qwen35-v1-merged \
     --outtype bf16 \
     --outfile ./finetune/models/ckpt-bf16.gguf
-```
 
-# Quantize to 8-bits
-```bash
+# Quantize to 8 bits
 llama-quantize ckpt-bf16.gguf ckpt-q8_0.gguf Q8_0
 ```
 
@@ -281,6 +280,19 @@ GAZET_USE_NORMALIZED_DATA=0 streamlit run finetune/eval_demo.py
 | `eval_cli.py` | Local eval — interactive spot-check or full batch mode via llama-server |
 | `eval_demo.py` | Streamlit app — visual diff + map rendering of `eval_cli.py --all` results |
 | `models/` | GGUF model files for local llama-server inference |
+
+### Newer models
+
+Data comes from `developmentseed/gazet-sql-data`, runs go to `developmentseed/gazet-models`. Usage is at the top of each
+file; results are in [dataset/generative/HANDOFF.md](../dataset/generative/HANDOFF.md).
+
+| File | What it does |
+|---|---|
+| `train_hf_jobs_qwen35.py` | SFT on Hugging Face Jobs |
+| `modal_sft.py` | the same SFT on Modal |
+| `train_grpo_hf_jobs.py` | reinforcement learning (GRPO) on Hugging Face Jobs |
+| `modal_grpo.py` | the same GRPO on Modal, with vLLM |
+| `sample_hf_jobs.py`, `answer_hf_jobs.py` | sample or answer test questions with trained runs |
 
 ---
 

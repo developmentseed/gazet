@@ -2780,14 +2780,6 @@ def get_templates_by_family(family: str) -> List[SQLTemplate]:
     return [t for t in TEMPLATES if t.family == family]
 
 
-def get_template_by_id(template_id: str) -> SQLTemplate:
-    """Return a template by its ID, raising ValueError if not found."""
-    for t in TEMPLATES:
-        if t.template_id == template_id:
-            return t
-    raise ValueError(f"Template '{template_id}' not found")
-
-
 if __name__ == "__main__":
     families: dict = {}
     for t in TEMPLATES:

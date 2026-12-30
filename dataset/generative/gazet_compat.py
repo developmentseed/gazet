@@ -24,11 +24,9 @@ import io
 import json
 import os
 import random
-import re
 import sys
 import time
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).parent

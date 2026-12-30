@@ -17,11 +17,9 @@ Output:
 import json
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
-from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import duckdb
-import pandas as pd
 
 from gazet.config import DIVISIONS_AREA_PATH, NATURAL_EARTH_PATH
 
@@ -244,7 +242,7 @@ def main():
         
         print()  # New line after progress
     
-    print(f"\nValidation results:")
+    print("\nValidation results:")
     print(f"  Valid: {len(valid_samples)}")
     print(f"  Invalid: {len(invalid_samples)}")
     
